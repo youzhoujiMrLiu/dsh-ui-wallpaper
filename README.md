@@ -20,7 +20,20 @@ Content cards, code blocks, inputs, and other raised surfaces keep their own fil
 
 This package is a dsh **bundle**: its `dsh.bundle` manifest inserts the `ui-wallpaper` row into any profile that lists the package, and its `dsh.client` manifest plus `lib/client.js` carry the browser half for the Web GUI.
 
-Install straight from git — `dsh plugin --profile <name> add github:<you>/<repo>`. The `prepare` script builds `lib/` from `src/` after the install and is self-contained: it assumes no monorepo checkout. pnpm ≥10 refuses git-dependency build scripts until allowed — copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the `add`.
+The easiest install is to let an agent do it — DeepSeek Harness itself, or any agent with terminal access to a machine that has the `dsh` CLI and can reach this repository. Paste this prompt:
+
+```text
+Install the dsh-ui-wallpaper plugin from https://github.com/<owner>/<repo> for me.
+
+1. Run `dsh plugin add github:<owner>/<repo>` (add `--profile <name>` to target a specific profile).
+2. pnpm ≥10 refuses git-dependency build scripts on the first attempt: copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the add.
+3. Verify the row `ui-wallpaper` shows up in the profile composition (`dsh --profile <name> --dump-config`) or on the Web GUI's Plugins page.
+4. In the Web GUI, refresh the page — the Wallpaper page appears under Settings. After any server restart, refresh again.
+
+Trust note: a git install runs this package's `prepare` build on the installing machine; pin a commit (`github:<owner>/<repo>#<sha>`) if you want a fixed revision.
+```
+
+Under the hood the agent runs the ordinary git-install path: `prepare` builds `lib/` from `src/` after the install and is self-contained — it assumes no monorepo checkout.
 
 Inside a deepseek-harness source checkout the same plugin lives at `packages/client/ui-wallpaper`; there, the client half additionally needs the web-app bundle dependency and a client-bundle rebuild, then a server restart and a page refresh.
 
