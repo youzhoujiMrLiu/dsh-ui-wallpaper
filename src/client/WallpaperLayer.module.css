@@ -1,0 +1,12 @@
+/* Full-viewport wallpaper layer portaled to document.body. z-index: -1 puts
+   the fixed element behind the app's in-flow content but above the body's
+   propagated background; pointer-events stay off so the layer is never
+   interactive. */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}

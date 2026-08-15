@@ -1,0 +1,32 @@
+# @deepseek-ai/dsh-client-ui-wallpaper
+
+[English](README.md) | 中文
+
+壁纸插件：为用户挑选的本地图片、GIF 或视频铺设 Web GUI 背景，把应用表面改为半透明，并在设置中提供「壁纸」页面。
+
+皮肤由本包拥有的三个独立贡献组成：
+
+- **Token 叠加层** — `ctx.theme.overrideTokens()` 为 `--dsw-alias-bg-base` 与 `--dsw-specific-sidebar-fill` 在深浅两套色板各叠加 60% 半透明混合。折叠按 token、按色彩模式进行，用户的深浅色偏好不受影响；卸载插件即恢复原始不透明 token。
+- **背景层** — `shell.overlay` 注册项把固定、点击穿透的媒体面通过 portal 挂到 `document.body` 并使用负 z-index，因此应用内容绘制在其上，而半透明列 token 让媒体透出。图片与 GIF 支持平铺、填充、适应、拉伸；视频支持填充、适应、拉伸（平铺回退为填充）。
+- **Host 路由** — `POST /dsh-wallpaper/media` 将所选文件原子替换存储到 `$DSH_HOME/wallpaper`，`GET /dsh-wallpaper/media` 以 nosniff 内容类型回读。路由位于浏览器信任栅栏之后（loopback 加 `trustedHosts` 配置）；接受的格式即 `src/model/wallpaper.ts` 里的共享 MIME 白名单。
+
+设置页包含实时预览、四种显示方式、本地文件选择（`image/*` 加 mp4/webm/ogg 视频）以及关闭/恢复默认操作。持久化偏好是 `dsh.wallpaper` store；只保存 URL 与显示方式，因此媒体字节落在磁盘而不是 localStorage。默认壁纸仍是 `/eva.jpg`（外壳静态资源 `apps/web/public/eva.jpg`），使用填充方式。
+
+两个布局配合项保证染色只有一层：AppFrame 不画背景（body 拥有底色）、SidebarRoot 内容区画透明（布局列画填充色）。没有本皮肤时两者外观与原来完全一致；启用后壁纸从每一列单层透出，不会层层叠加变暗。
+
+内容卡片、代码块、输入框等凸起表面保留自身填充，文字在媒体上仍然可读。
+
+## Model Experience
+
+无，因为插件只改变浏览器呈现，不注册任何 prompt、工具、schema、会话事件或 provider 请求。
+
+#### KV Cache 影响
+
+无；本包不组装也不发送任何 provider 请求。
+
+## Known Limitations and Deferred Work
+
+- **上传上限** — Host 路由最多接受 `maxBytes`（默认 64 MiB）。更大的视频需要在挂载它的补丁层 `config` 中覆盖 `maxBytes`。
+- **视频平铺** — 视频使用 `object-fit` 渲染，因此不提供平铺；旧偏好里的平铺会解析为填充。
+- **启动闪现** — 外壳启动页先于插件 bundle 加载渲染，首帧先是纯色背景，随后才出现壁纸。
+- **卸载在组合层完成** — 从挂载它的用户补丁层（当前 profile 的 `cordis.patch.yml`）移除 `ui-wallpaper` 行并重建；暂无运行时开关。行来自用户补丁层，因此它会出现在设置「插件」分区的「自定义插件」标签页里。

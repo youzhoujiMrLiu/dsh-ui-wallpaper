@@ -1,0 +1,104 @@
+/* Wallpaper settings page: fixed-height preview, layout-mode pills, and the
+   upload/disable/restore action row. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hint {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  margin: 0;
+}
+
+.preview {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-module-platform);
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  margin: 0;
+}
+
+.current {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.controlsLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+}
+
+.modeButton,
+.actionButton {
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.modeButton:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.active {
+  border-color: var(--dsw-static-deepseek-500);
+  background: var(--dsw-static-deepseek-500);
+  color: var(--dsw-alias-label-primary-inverted);
+}
+
+.actionButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.error {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  margin: 0;
+}
+
+.notice {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  margin: 0;
+}
+
+.hiddenInput {
+  display: none;
+}

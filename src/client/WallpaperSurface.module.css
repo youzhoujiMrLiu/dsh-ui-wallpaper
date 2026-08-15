@@ -1,0 +1,23 @@
+/* Wallpaper media surface: fills its positioned container and never accepts
+   pointer events. Tiled images use a repeating background; scaled images and
+   videos use object-fit from the resolved render mode. */
+
+.surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tile {
+  background-repeat: repeat;
+  background-position: left top;
+  background-size: auto;
+}

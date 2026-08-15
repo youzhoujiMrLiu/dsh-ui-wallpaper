@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+// Wallpaper settings page: live preview, layout-mode controls (tile disabled
+// for video), local-file upload through the injected host API, and the
+// disable/restore actions. The upload helper's fetch/type-validation contract
+// is covered directly after the component suite.
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
+import { uploadWallpaper, type WallpaperApi, type WallpaperUploadResult } from '../src/client/api.ts'
+import { WallpaperSettings, type WallpaperSettingsProps } from '../src/client/WallpaperSettings.tsx'
+import { createWallpaperStore, type WallpaperStoreState } from '../src/client/stores.ts'
+import { zh } from '../src/client/locales.ts'
+
+const t = ((key: string) => (zh as Record<string, string>)[key] ?? key) as WallpaperSettingsProps['t']
+
+const IMAGE_UPLOAD: WallpaperUploadResult = { kind: 'image', url: '/dsh-wallpaper/media?v=1' }
+const VIDEO_UPLOAD: WallpaperUploadResult = { kind: 'video', url: '/dsh-wallpaper/media?v=2' }
+
+function makeApi(overrides: Partial<WallpaperApi> = {}): WallpaperApi {
+  return {
+    upload: vi.fn(() => Promise.resolve(IMAGE_UPLOAD)),
+    ...overrides,
+  }
+}
+
+interface Harness {
+  api: WallpaperApi
+  actions: WallpaperSettingsProps['actions']
+  input: HTMLInputElement
+}
+
+function mount(api: WallpaperApi = makeApi(), state?: Partial<WallpaperStoreState>): Harness {
+  const instance = createWallpaperStore().create('settings')
+  if (state !== undefined) instance.store.set({ selection: null, mode: 'cover', ...state })
+  const useStore = ((selector: (snapshot: WallpaperStoreState) => unknown) =>
+    selector(instance.getSnapshot())) as SnapshotSelectorHook<WallpaperStoreState>
+  render(
+    <WallpaperSettings
+      close={() => {}}
+      useSessions={(() => { throw new Error('unused') }) as WallpaperSettingsProps['useSessions']}
+      useWorkspaces={(() => { throw new Error('unused') }) as WallpaperSettingsProps['useWorkspaces']}
+      useStore={useStore}
+      actions={instance.actions}
+      api={api}
+      t={t}
+    />,
+  )
+  const input = document.querySelector('input[type=file]')
+  expect(input).not.toBeNull()
+  return { api, actions: instance.actions, input: input as HTMLInputElement }
+}
+
+afterEach(() => {
+  cleanup()
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+describe('WallpaperSettings', () => {
+  it('renders the disabled state without the disable action', () => {
+    mount(makeApi(), { selection: null })
+    expect(screen.getAllByText('未设置壁纸')).toHaveLength(2)
+    expect(screen.queryByText('关闭壁纸')).toBeNull()
+    expect(screen.getByText('恢复默认')).toBeDefined()
+  })
+
+  it('shows the current selection and marks the active layout mode', () => {
+    mount(makeApi(), { selection: { kind: 'image', src: '/eva.jpg', name: 'eva.jpg' }, mode: 'cover' })
+    expect(screen.getByText(/eva\.jpg/)).toBeDefined()
+    expect(screen.getByText('填充').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('拉伸').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('applies layout-mode changes through the store action', () => {
+    const { actions } = mount()
+    const spy = vi.spyOn(actions, 'setMode')
+    fireEvent.click(screen.getByText('拉伸'))
+    expect(spy).toHaveBeenCalledWith('stretch')
+  })
+
+  it('disables tiling for videos and explains the fallback', () => {
+    mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover' })
+    const tile = screen.getByText('平铺') as HTMLButtonElement
+    expect(tile.disabled).toBe(true)
+    expect(tile.title).toBe('视频不支持平铺，会以填充方式显示')
+  })
+
+  it('uploads a picked image and stores the returned URL', async () => {
+    const api = makeApi()
+    const { actions, input } = mount(api)
+    const selectSpy = vi.spyOn(actions, 'selectWallpaper')
+    fireEvent.change(input, { target: { files: [new File(['png'], 'wall.png', { type: 'image/png' })] } })
+    await waitFor(() => { expect(api.upload).toHaveBeenCalled() })
+    expect(selectSpy).toHaveBeenCalledWith({ kind: 'image', src: '/dsh-wallpaper/media?v=1', name: 'wall.png' })
+    expect(screen.getByText('壁纸已更新')).toBeDefined()
+    expect(input.value).toBe('')
+  })
+
+  it('normalizes video uploads away from tile mode', async () => {
+    const api = makeApi({ upload: vi.fn(() => Promise.resolve(VIDEO_UPLOAD)) })
+    const { actions, input } = mount(api, { selection: null, mode: 'tile' })
+    const modeSpy = vi.spyOn(actions, 'setMode')
+    fireEvent.change(input, { target: { files: [new File(['video'], 'clip.webm', { type: 'video/webm' })] } })
+    await waitFor(() => { expect(modeSpy).toHaveBeenCalledWith('cover') })
+  })
+
+  it('shows upload failures and keeps the input clearable', async () => {
+    const api = makeApi({ upload: vi.fn(() => Promise.reject(new Error('boom 上传失败'))) })
+    const { input } = mount(api)
+    fireEvent.change(input, { target: { files: [new File(['png'], 'wall.png', { type: 'image/png' })] } })
+    expect(await screen.findByText('boom 上传失败')).toBeDefined()
+  })
+
+  it('renders non-Error upload failures as plain text', async () => {
+    const api = makeApi({ upload: vi.fn(() => Promise.reject('raw failure')) })
+    const { input } = mount(api)
+    fireEvent.change(input, { target: { files: [new File(['png'], 'wall.png', { type: 'image/png' })] } })
+    expect(await screen.findByText('raw failure')).toBeDefined()
+  })
+
+  it('opens the hidden file input from the choose action', () => {
+    const { input } = mount()
+    const clickSpy = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByText('选择本地文件'))
+    expect(clickSpy).toHaveBeenCalledOnce()
+  })
+
+  it('ignores an empty file-list change and disables actions while uploading', async () => {
+    const api = makeApi({ upload: vi.fn(() => new Promise<never>(() => {})) })
+    const { input } = mount(api)
+    fireEvent.change(input, { target: { files: [] } })
+    expect(api.upload).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { files: [new File(['png'], 'wall.png', { type: 'image/png' })] } })
+    const choose = await screen.findByText('上传中…') as HTMLButtonElement
+    expect(choose.disabled).toBe(true)
+  })
+
+  it('disables and restores the wallpaper through the store actions', () => {
+    const { actions } = mount()
+    const disableSpy = vi.spyOn(actions, 'disableWallpaper')
+    const restoreSpy = vi.spyOn(actions, 'restoreDefault')
+    fireEvent.click(screen.getByText('关闭壁纸'))
+    fireEvent.click(screen.getByText('恢复默认'))
+    expect(disableSpy).toHaveBeenCalledOnce()
+    expect(restoreSpy).toHaveBeenCalledOnce()
+  })
+})
+
+describe('uploadWallpaper', () => {
+  it('uploads with the canonical mime type and returns the host result', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ url: '/dsh-wallpaper/media?v=1', kind: 'image' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })))
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await uploadWallpaper(new File(['png'], 'wall.PNG', { type: '' }))
+    expect(result).toEqual({ kind: 'image', url: '/dsh-wallpaper/media?v=1' })
+    expect(fetchMock).toHaveBeenCalledWith('/dsh-wallpaper/media', expect.objectContaining({
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+    }))
+  })
+
+  it('rejects unsupported file types before any fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(uploadWallpaper(new File(['pdf'], 'notes.pdf', { type: 'application/pdf' })))
+      .rejects.toThrow('不支持的文件类型')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('surfaces the host error message on a non-ok response', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: '文件超过大小上限' }), {
+      status: 413,
+      headers: { 'content-type': 'application/json' },
+    }))))
+    await expect(uploadWallpaper(new File(['video'], 'clip.mp4', { type: 'video/mp4' })))
+      .rejects.toThrow('文件超过大小上限')
+  })
+
+  it('rejects a malformed success body', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }))))
+    await expect(uploadWallpaper(new File(['png'], 'wall.png', { type: 'image/png' })))
+      .rejects.toThrow('服务端未返回有效的壁纸地址')
+  })
+
+  it('rejects an empty URL in an otherwise valid success body', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ url: '', kind: 'image' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }))))
+    await expect(uploadWallpaper(new File(['png'], 'wall.png', { type: 'image/png' })))
+      .rejects.toThrow('服务端未返回有效的壁纸地址')
+  })
+
+  it('rejects an unknown media kind in an otherwise valid success body', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ url: '/dsh-wallpaper/media?v=1', kind: 'audio' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }))))
+    await expect(uploadWallpaper(new File(['png'], 'wall.png', { type: 'image/png' })))
+      .rejects.toThrow('服务端未返回有效的壁纸地址')
+  })
+
+  it('falls back to a status-only message when the failure body is not json', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('nope', { status: 500 }))))
+    await expect(uploadWallpaper(new File(['png'], 'wall.png', { type: 'image/png' })))
+      .rejects.toThrow('壁纸上传失败（500）')
+  })
+})
