@@ -6,9 +6,9 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 
 ## 效果图
 
-![壁纸效果](screenshots/wallpaper.png)
+![设置界面](screenshots/settings.jpg)
 
-![设置界面](screenshots/settings.png)
+![壁纸效果](screenshots/wallpaper.jpg)
 
 皮肤由本包拥有的三个独立贡献组成：
 

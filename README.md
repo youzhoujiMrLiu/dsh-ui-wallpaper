@@ -6,9 +6,9 @@ Wallpaper plugin for the DeepSeek Harness web GUI, modeled after Wallpaper Engin
 
 ## Screenshots
 
-![Wallpaper effect](screenshots/wallpaper.png)
+![Settings page](screenshots/settings.jpg)
 
-![Settings page](screenshots/settings.png)
+![Wallpaper effect](screenshots/wallpaper.jpg)
 
 The skin composes three contributions, all owned by this package:
 
