@@ -23,14 +23,14 @@ This package is a dsh **bundle**: its `dsh.bundle` manifest inserts the `ui-wall
 The easiest install is to let an agent do it — DeepSeek Harness itself, or any agent with terminal access to a machine that has the `dsh` CLI and can reach this repository. Paste this prompt:
 
 ```text
-Install the dsh-ui-wallpaper plugin from https://github.com/<owner>/<repo> for me.
+Install the dsh-ui-wallpaper plugin from https://github.com/youzhoujiMrLiu/dsh-ui-wallpaper for me.
 
-1. Run `dsh plugin add github:<owner>/<repo>` (add `--profile <name>` to target a specific profile).
+1. Run `dsh plugin add github:youzhoujiMrLiu/dsh-ui-wallpaper` (add `--profile <name>` to target a specific profile).
 2. pnpm ≥10 refuses git-dependency build scripts on the first attempt: copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the add.
 3. Verify the row `ui-wallpaper` shows up in the profile composition (`dsh --profile <name> --dump-config`) or on the Web GUI's Plugins page.
 4. In the Web GUI, refresh the page — the Wallpaper page appears under Settings. After any server restart, refresh again.
 
-Trust note: a git install runs this package's `prepare` build on the installing machine; pin a commit (`github:<owner>/<repo>#<sha>`) if you want a fixed revision.
+Trust note: a git install runs this package's `prepare` build on the installing machine; pin a commit (`github:youzhoujiMrLiu/dsh-ui-wallpaper#<sha>`) if you want a fixed revision.
 ```
 
 Under the hood the agent runs the ordinary git-install path: `prepare` builds `lib/` from `src/` after the install and is self-contained — it assumes no monorepo checkout.

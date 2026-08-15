@@ -23,14 +23,14 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 最简单的安装方式是交给 agent 完成——DeepSeek Harness 本身，或任何能访问本仓库、且目标机器装有 `dsh` CLI 并有终端的 agent。把下面这段提示词粘贴给它：
 
 ```text
-帮我安装 GitHub 上的 dsh-ui-wallpaper 插件（https://github.com/<owner>/<repo>）。
+帮我安装 GitHub 上的 dsh-ui-wallpaper 插件（https://github.com/youzhoujiMrLiu/dsh-ui-wallpaper）。
 
-1. 执行 `dsh plugin add github:<owner>/<repo>`（针对特定 profile 加 `--profile <name>`）。
+1. 执行 `dsh plugin add github:youzhoujiMrLiu/dsh-ui-wallpaper`（针对特定 profile 加 `--profile <name>`）。
 2. pnpm ≥10 首次会拒绝 git 依赖的构建脚本：把 pnpm 打印出的包键复制进该 profile 的 `pnpm-workspace.yaml` 的 `allowBuilds` 块，然后重新执行 add。
 3. 验证 `ui-wallpaper` 行出现在 profile 组合里（`dsh --profile <name> --dump-config`）或 Web GUI 的插件页。
 4. Web GUI 刷新页面——「壁纸」页会出现在设置里；服务器重启后请再次刷新。
 
-信任提示：git 安装会在安装机上执行本包的 `prepare` 构建；如需固定版本可锁定提交（`github:<owner>/<repo>#<sha>`）。
+信任提示：git 安装会在安装机上执行本包的 `prepare` 构建；如需固定版本可锁定提交（`github:youzhoujiMrLiu/dsh-ui-wallpaper#<sha>`）。
 ```
 
 底层走的仍是官方 git 安装路径：`prepare` 在安装后从 `src/` 构建 `lib/`，自包含、不依赖 monorepo。
