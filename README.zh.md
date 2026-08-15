@@ -1,4 +1,4 @@
-# @deepseek-ai/dsh-client-ui-wallpaper
+# dsh-ui-wallpaper
 
 [English](README.md) | 中文
 
@@ -16,6 +16,15 @@
 
 内容卡片、代码块、输入框等凸起表面保留自身填充，文字在媒体上仍然可读。
 
+## 安装
+
+本包是一个 dsh **bundle**：其 `dsh.bundle` 清单会把 `ui-wallpaper` 行插入任何列出该包的 profile，`dsh.client` 清单与 `lib/client.js` 携带 Web GUI 的浏览器半边。
+
+- **从 git 安装** — `dsh plugin --profile <name> add github:<you>/<repo>`。`prepare` 脚本在安装后从 `src/` 构建 `lib/`，且自包含：不假设旁边有 monorepo checkout。pnpm ≥10 默认拒绝 git 依赖的构建脚本——把 pnpm 打印出的包键复制进 profile 的 `pnpm-workspace.yaml` `allowBuilds` 块后重新执行 `add`。
+- **从 npm 安装** — 用 `pnpm publish` 发布（会运行 `prepare` 并随包发布预构建的 `lib/`），然后 `dsh plugin add dsh-ui-wallpaper`。
+
+在 deepseek-harness 源码 checkout 内，同一插件位于 `packages/client/ui-wallpaper`；那里的客户端半边还需要 web-app bundle 依赖与客户端 bundle 重建，随后重启服务器并刷新页面。
+
 ## Model Experience
 
 无，因为插件只改变浏览器呈现，不注册任何 prompt、工具、schema、会话事件或 provider 请求。
@@ -29,4 +38,4 @@
 - **上传上限** — Host 路由最多接受 `maxBytes`（默认 64 MiB）。更大的视频需要在挂载它的补丁层 `config` 中覆盖 `maxBytes`。
 - **视频平铺** — 视频使用 `object-fit` 渲染，因此不提供平铺；旧偏好里的平铺会解析为填充。
 - **启动闪现** — 外壳启动页先于插件 bundle 加载渲染，首帧先是纯色背景，随后才出现壁纸。
-- **卸载在组合层完成** — 从挂载它的用户补丁层（当前 profile 的 `cordis.patch.yml`）移除 `ui-wallpaper` 行并重建；暂无运行时开关。行来自用户补丁层，因此它会出现在设置「插件」分区的「自定义插件」标签页里。
+- **卸载在组合层完成** — `dsh plugin --profile <name> remove dsh-ui-wallpaper` 会同时移除依赖与插入的挂载层；暂无运行时开关。用户安装的 bundle 插入的行目前还不会出现在「自定义插件」标签页（该分类当前只识别用户补丁层）。

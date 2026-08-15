@@ -1,4 +1,4 @@
-# @deepseek-ai/dsh-client-ui-wallpaper
+# dsh-ui-wallpaper
 
 English | [中文](README.zh.md)
 
@@ -16,6 +16,15 @@ Two layout companions keep the tint single-layered: the AppFrame paints no backg
 
 Content cards, code blocks, inputs, and other raised surfaces keep their own fills, so text stays readable over the media.
 
+## Install
+
+This package is a dsh **bundle**: its `dsh.bundle` manifest inserts the `ui-wallpaper` row into any profile that lists the package, and its `dsh.client` manifest plus `lib/client.js` carry the browser half for the Web GUI.
+
+- **From git** — `dsh plugin --profile <name> add github:<you>/<repo>`. The `prepare` script builds `lib/` from `src/` after the install and is self-contained: it assumes no monorepo checkout. pnpm ≥10 refuses git-dependency build scripts until allowed — copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the `add`.
+- **From npm** — publish with `pnpm publish` (runs `prepare`, shipping the prebuilt `lib/`), then `dsh plugin add dsh-ui-wallpaper`.
+
+Inside a deepseek-harness source checkout the same plugin lives at `packages/client/ui-wallpaper`; there, the client half additionally needs the web-app bundle dependency and a client-bundle rebuild, then a server restart and a page refresh.
+
 ## Model Experience
 
 None, as the plugin changes browser presentation only and registers no prompt, tool, schema, session event, or provider request.
@@ -29,4 +38,4 @@ None; this package neither assembles nor sends a provider request.
 - **Upload bound** — the host route accepts at most `maxBytes` (default 64 MiB). Larger videos need a `maxBytes` override in the mounting patch layer's `config`.
 - **Video tiling** — videos render with `object-fit`, so tile is not offered and an old tiled preference resolves to fill.
 - **Boot flash** — the shell boot page renders before plugin bundles load, so a plain background precedes the wallpaper on first paint.
-- **Uninstall is composition-level** — remove the `ui-wallpaper` row from the user patch layer that mounts it (the active profile's `cordis.patch.yml`) and rebuild; there is no runtime toggle. Because the row comes from a user layer, it appears under the Custom plugins tab of the Plugins settings section.
+- **Uninstall is composition-level** — `dsh plugin --profile <name> remove dsh-ui-wallpaper` removes both the dependency and the inserted layer; there is no runtime toggle. A row inserted by a user-installed bundle does not yet appear under the Custom plugins tab (that classification currently recognizes user patch layers only).

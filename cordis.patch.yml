@@ -1,0 +1,10 @@
+# Wallpaper plugin layer. When a profile lists this bundle — `dsh plugin
+# --profile <name> add dsh-ui-wallpaper` — the Loader inserts this row after
+# every earlier layer, so the plugin mounts without hand-editing a patch.
+- insert:
+    - id: ui-wallpaper
+      name: dsh-ui-wallpaper
+      # Optional overrides (schema defaults: 64 MiB upload bound, loopback-only):
+      # config:
+      #   maxBytes: 67108864
+      #   trustedHosts: []
