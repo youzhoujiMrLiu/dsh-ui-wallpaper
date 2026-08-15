@@ -4,6 +4,12 @@ English | [中文](README.zh.md)
 
 Wallpaper plugin for the DeepSeek Harness web GUI, modeled after Wallpaper Engine: set any local image, GIF, or video as your custom background, turn the application surfaces translucent so the wallpaper shows through, and manage it from a Wallpaper page in Settings.
 
+## Screenshots
+
+![Wallpaper effect](screenshots/wallpaper.png)
+
+![Settings page](screenshots/settings.png)
+
 The skin composes three contributions, all owned by this package:
 
 - **Token layer** — `ctx.theme.overrideTokens()` stacks a 60% translucency mix over `--dsw-alias-bg-base` and `--dsw-specific-sidebar-fill` for both palettes. The fold is per-token and per-color-scheme, so the user's light/dark preference stays untouched and uninstalling the plugin restores the original opaque tokens.

@@ -4,6 +4,12 @@
 
 DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意本地图片、GIF 或视频设为自己的自定义背景，应用表面转为半透明让壁纸透出，并在设置中提供「壁纸」页面用于选择、预览与管理。
 
+## 效果图
+
+![壁纸效果](screenshots/wallpaper.png)
+
+![设置界面](screenshots/settings.png)
+
 皮肤由本包拥有的三个独立贡献组成：
 
 - **Token 叠加层** — `ctx.theme.overrideTokens()` 为 `--dsw-alias-bg-base` 与 `--dsw-specific-sidebar-fill` 在深浅两套色板各叠加 60% 半透明混合。折叠按 token、按色彩模式进行，用户的深浅色偏好不受影响；卸载插件即恢复原始不透明 token。
