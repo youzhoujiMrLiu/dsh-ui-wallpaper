@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Wallpaper plugin: a personalization layer that puts a user-picked local image, GIF, or video behind the Web GUI, turns the application surfaces translucent, and exposes a Wallpaper page in Settings.
+Wallpaper plugin for the DeepSeek Harness web GUI, modeled after Wallpaper Engine: set any local image, GIF, or video as your custom background, turn the application surfaces translucent so the wallpaper shows through, and manage it from a Wallpaper page in Settings.
 
 The skin composes three contributions, all owned by this package:
 
@@ -20,8 +20,7 @@ Content cards, code blocks, inputs, and other raised surfaces keep their own fil
 
 This package is a dsh **bundle**: its `dsh.bundle` manifest inserts the `ui-wallpaper` row into any profile that lists the package, and its `dsh.client` manifest plus `lib/client.js` carry the browser half for the Web GUI.
 
-- **From git** — `dsh plugin --profile <name> add github:<you>/<repo>`. The `prepare` script builds `lib/` from `src/` after the install and is self-contained: it assumes no monorepo checkout. pnpm ≥10 refuses git-dependency build scripts until allowed — copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the `add`.
-- **From npm** — publish with `pnpm publish` (runs `prepare`, shipping the prebuilt `lib/`), then `dsh plugin add dsh-ui-wallpaper`.
+Install straight from git — `dsh plugin --profile <name> add github:<you>/<repo>`. The `prepare` script builds `lib/` from `src/` after the install and is self-contained: it assumes no monorepo checkout. pnpm ≥10 refuses git-dependency build scripts until allowed — copy the package key it prints into the profile's `pnpm-workspace.yaml` `allowBuilds` block and re-run the `add`.
 
 Inside a deepseek-harness source checkout the same plugin lives at `packages/client/ui-wallpaper`; there, the client half additionally needs the web-app bundle dependency and a client-bundle rebuild, then a server restart and a page refresh.
 

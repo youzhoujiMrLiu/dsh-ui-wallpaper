@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-壁纸插件：为用户挑选的本地图片、GIF 或视频铺设 Web GUI 背景，把应用表面改为半透明，并在设置中提供「壁纸」页面。
+DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意本地图片、GIF 或视频设为自己的自定义背景，应用表面转为半透明让壁纸透出，并在设置中提供「壁纸」页面用于选择、预览与管理。
 
 皮肤由本包拥有的三个独立贡献组成：
 
@@ -20,8 +20,7 @@
 
 本包是一个 dsh **bundle**：其 `dsh.bundle` 清单会把 `ui-wallpaper` 行插入任何列出该包的 profile，`dsh.client` 清单与 `lib/client.js` 携带 Web GUI 的浏览器半边。
 
-- **从 git 安装** — `dsh plugin --profile <name> add github:<you>/<repo>`。`prepare` 脚本在安装后从 `src/` 构建 `lib/`，且自包含：不假设旁边有 monorepo checkout。pnpm ≥10 默认拒绝 git 依赖的构建脚本——把 pnpm 打印出的包键复制进 profile 的 `pnpm-workspace.yaml` `allowBuilds` 块后重新执行 `add`。
-- **从 npm 安装** — 用 `pnpm publish` 发布（会运行 `prepare` 并随包发布预构建的 `lib/`），然后 `dsh plugin add dsh-ui-wallpaper`。
+直接从 git 安装 — `dsh plugin --profile <name> add github:<you>/<repo>`。`prepare` 脚本在安装后从 `src/` 构建 `lib/`，且自包含：不假设旁边有 monorepo checkout。pnpm ≥10 默认拒绝 git 依赖的构建脚本——把 pnpm 打印出的包键复制进 profile 的 `pnpm-workspace.yaml` `allowBuilds` 块后重新执行 `add`。
 
 在 deepseek-harness 源码 checkout 内，同一插件位于 `packages/client/ui-wallpaper`；那里的客户端半边还需要 web-app bundle 依赖与客户端 bundle 重建，随后重启服务器并刷新页面。
 
