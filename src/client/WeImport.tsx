@@ -51,6 +51,9 @@ export function WeImport(props: WeImportProps): ReactNode {
   const [height, setHeight] = useState(String(Math.round(window.screen.height * (window.devicePixelRatio || 1) || 1080)))
   const [wePath, setWePath] = useState('')
   const [ffmpegPath, setFfmpegPath] = useState('')
+  // The WE path input only shows when detection failed or the user asks to
+  // re-pick the executable after a successful detection.
+  const [showWePath, setShowWePath] = useState(false)
   const [job, setJob] = useState<WeImportJob | undefined>(undefined)
   const [install, setInstall] = useState<FfmpegInstallState | undefined>(undefined)
   const [notice, setNotice] = useState<string | undefined>(undefined)
@@ -228,6 +231,7 @@ export function WeImport(props: WeImportProps): ReactNode {
   }
 
   const running = job !== undefined
+  const weReady = status !== undefined && status.available && status.supported
   const canImport = detail !== undefined && !running
     && (detail.wallpaper.type === 'video' || status?.ffmpeg !== undefined)
 
@@ -238,23 +242,32 @@ export function WeImport(props: WeImportProps): ReactNode {
       {status !== undefined && status.error !== undefined && (
         <p className={css.error}>{status.error}</p>
       )}
-      {status !== undefined && status.available && status.supported && (
-        <p className={css.notice}>
-          {tf(t, 'we.detect.ok', { version: status.version ?? '?' })}
-          {status.ffmpeg === undefined ? ` — ${t('we.ffmpeg.missing')}` : ''}
-        </p>
+      {weReady && (
+        <div className={css.weRow}>
+          <p className={css.notice}>
+            {tf(t, 'we.detect.ok', { version: status.version ?? '?' })}
+            {status.ffmpeg === undefined ? ` — ${t('we.ffmpeg.missing')}` : ''}
+          </p>
+          <button type="button" className={css.actionButton} onClick={() => setShowWePath(show => !show)}>
+            {t('we.repick')}
+          </button>
+        </div>
       )}
       <div className={css.wePathRows}>
-        <span className={css.controlsLabel}>{t('we.path.we')}</span>
-        <input className={css.weInput} type="text" value={wePath} placeholder="自动检测" onChange={event => setWePath(event.currentTarget.value)} />
-        {status?.wallpaperEnginePathError !== undefined && <p className={css.error}>{status.wallpaperEnginePathError}</p>}
+        {(!weReady || showWePath) && (
+          <>
+            <span className={css.controlsLabel}>{t('we.path.we')}</span>
+            <input className={css.weInput} type="text" value={wePath} placeholder="自动检测" onChange={event => setWePath(event.currentTarget.value)} />
+            {status?.wallpaperEnginePathError !== undefined && <p className={css.error}>{status.wallpaperEnginePathError}</p>}
+          </>
+        )}
         <span className={css.controlsLabel}>{t('we.path.ffmpeg')}</span>
         <input className={css.weInput} type="text" value={ffmpegPath} placeholder="自动检测 / 首次使用时下载" onChange={event => setFfmpegPath(event.currentTarget.value)} />
         {status?.ffmpegPathError !== undefined && <p className={css.error}>{status.ffmpegPathError}</p>}
         <div className={css.weRow}>
           <button type="button" className={css.actionButton} onClick={savePaths} disabled={running}>{t('we.path.save')}</button>
           <button type="button" className={css.actionButton} onClick={refresh} disabled={running}>{t('we.refresh')}</button>
-          {status?.available && status.supported && status.ffmpeg === undefined && install === undefined && (
+          {weReady && status.ffmpeg === undefined && install === undefined && (
             <button type="button" className={css.actionButton} onClick={startFfmpegInstall}>
               {tf(t, 'we.ffmpeg.install', { size: FFMPEG_DOWNLOAD_SIZE_LABEL })}
             </button>
