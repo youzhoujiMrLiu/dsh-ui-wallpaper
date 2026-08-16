@@ -85,6 +85,21 @@
   flex: 1;
 }
 
+.brightnessSlider {
+  flex: 1;
+  min-width: 120px;
+  max-width: 320px;
+  accent-color: var(--dsw-static-deepseek-500);
+}
+
+.brightnessValue {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  text-align: right;
+}
+
 .error {
   color: var(--dsw-alias-label-primary);
   font-size: 13px;

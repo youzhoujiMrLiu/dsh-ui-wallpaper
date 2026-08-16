@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 describe('WallpaperLayer', () => {
-  it('portals the default image to document.body with cover fit', () => {
+  it('portals the default image to document.body with cover fit and neutral brightness', () => {
     mount({ selection: { kind: 'image', src: '/eva.jpg', name: 'eva.jpg' }, mode: 'cover' })
     const layer = document.querySelector('[data-wallpaper-layer]')
     expect(layer?.parentElement).toBe(document.body)
@@ -38,6 +38,8 @@ describe('WallpaperLayer', () => {
     const image = layer?.querySelector('img')
     expect(image?.getAttribute('src')).toBe('/eva.jpg')
     expect((image as HTMLElement | null)?.style.objectFit).toBe('cover')
+    const surface = layer?.firstElementChild as HTMLElement
+    expect(surface.style.filter).toBe('brightness(1)')
   })
 
   it('renders tiled images as a repeating background without an img element', () => {
@@ -54,6 +56,21 @@ describe('WallpaperLayer', () => {
     expect(video.muted).toBe(true)
     expect(video.loop).toBe(true)
     expect(video.style.objectFit).toBe('cover')
+  })
+
+  it('applies one brightness filter across image, tile, and video surfaces', () => {
+    const states = [
+      { selection: { kind: 'image', src: '/wall.jpg', name: 'wall.jpg' }, mode: 'cover' },
+      { selection: { kind: 'image', src: '/tile.gif', name: 'tile.gif' }, mode: 'tile' },
+      { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover' },
+    ] as const
+    for (const state of states) {
+      cleanup()
+      document.body.innerHTML = ''
+      mount({ ...state, brightness: 0.6 })
+      const surface = document.querySelector('[data-wallpaper-layer]')?.firstElementChild as HTMLElement
+      expect(surface?.style.filter).toBe('brightness(0.6)')
+    }
   })
 
   it('maps stretch to fill for scaled media', () => {

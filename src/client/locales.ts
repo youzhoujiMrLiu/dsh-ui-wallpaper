@@ -17,6 +17,8 @@ export const zh = {
   'mode.contain': '适应',
   'mode.stretch': '拉伸',
   'mode.videoHint': '视频不支持平铺，会以填充方式显示',
+  'brightness.label': '亮度',
+  'brightness.reset': '重置亮度',
 } satisfies Record<string, string>
 
 /** The wallpaper namespace key union. */
@@ -39,4 +41,6 @@ export const en = {
   'mode.contain': 'Fit',
   'mode.stretch': 'Stretch',
   'mode.videoHint': 'Video cannot tile; fill is used instead',
+  'brightness.label': 'Brightness',
+  'brightness.reset': 'Reset brightness',
 } satisfies Record<WallpaperKey, string>

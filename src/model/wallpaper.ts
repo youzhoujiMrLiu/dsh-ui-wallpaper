@@ -78,3 +78,47 @@ export function wallpaperRenderMode(mode: WallpaperMode, kind: WallpaperKind): W
   if (mode === 'stretch') return 'fill'
   return mode
 }
+
+/** Brightness slider floor: 20% — dark enough to matter, never fully black. */
+export const WALLPAPER_BRIGHTNESS_MIN = 0.2
+
+/** Brightness slider ceiling: 200%. */
+export const WALLPAPER_BRIGHTNESS_MAX = 2
+
+/** Brightness slider step (5 percentage points per tick). */
+export const WALLPAPER_BRIGHTNESS_STEP = 0.05
+
+/** Neutral brightness (100%); also the fallback for pre-brightness preferences. */
+export const WALLPAPER_BRIGHTNESS_DEFAULT = 1
+
+/**
+ * Normalize a brightness multiplier into the slider bounds. Missing and NaN
+ * values collapse to neutral: preferences persisted before the brightness
+ * feature shipped have no such field, and those states must render unchanged.
+ * @param value - raw multiplier; undefined for legacy states.
+ * @returns the clamped multiplier, neutral when the value is unusable.
+ */
+export function wallpaperBrightness(value: number | undefined): number {
+  if (value === undefined || Number.isNaN(value)) return WALLPAPER_BRIGHTNESS_DEFAULT
+  return Math.min(WALLPAPER_BRIGHTNESS_MAX, Math.max(WALLPAPER_BRIGHTNESS_MIN, value))
+}
+
+/**
+ * CSS filter for one brightness multiplier. The filter applies to the whole
+ * surface element, so one mechanism covers images, GIFs, and videos alike —
+ * including the repeating-background tile presentation.
+ * @param value - raw multiplier; normalized by {@link wallpaperBrightness}.
+ * @returns the `brightness(...)` filter value.
+ */
+export function wallpaperBrightnessFilter(value: number | undefined): string {
+  return `brightness(${wallpaperBrightness(value)})`
+}
+
+/**
+ * Rounded display percent for the settings slider readout.
+ * @param value - raw multiplier; normalized by {@link wallpaperBrightness}.
+ * @returns the rounded integer percent (20–200).
+ */
+export function wallpaperBrightnessPercent(value: number | undefined): number {
+  return Math.round(wallpaperBrightness(value) * 100)
+}

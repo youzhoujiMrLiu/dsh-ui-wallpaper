@@ -1,14 +1,19 @@
 /**
  * Wallpaper settings page: a live preview of the current selection, the four
- * layout modes, local-file upload through the host route, and disable/restore
- * actions. Selection and mode ride the shared store; upload failures render
- * inline while the input keeps its value cleared for the next pick.
+ * layout modes, a brightness slider over the shared surface filter,
+ * local-file upload through the host route, and disable/restore actions.
+ * Selection, mode, and brightness ride the shared store; upload failures
+ * render inline while the input keeps its value cleared for the next pick.
  */
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import type {
   InjectFace, PropsLocale, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots'
-import { WALLPAPER_ACCEPT, WALLPAPER_MODES } from '../model/wallpaper.ts'
+import {
+  WALLPAPER_ACCEPT, WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX,
+  WALLPAPER_BRIGHTNESS_MIN, WALLPAPER_BRIGHTNESS_STEP, WALLPAPER_MODES,
+  wallpaperBrightness, wallpaperBrightnessPercent,
+} from '../model/wallpaper.ts'
 import type { WallpaperInjected } from './api.ts'
 import type { createWallpaperStore } from './stores.ts'
 import { WallpaperSurface } from './WallpaperSurface.tsx'
@@ -27,7 +32,8 @@ export type WallpaperSettingsProps =
  */
 export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
   const { useStore, actions, api, t } = props
-  const { selection, mode } = useStore(s => s)
+  const { selection, mode, brightness } = useStore(s => s)
+  const brightnessValue = wallpaperBrightness(brightness)
 
   const fileInput = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -62,7 +68,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
       <div className={css.preview}>
         {selection === null
           ? <p className={css.empty}>{t('none')}</p>
-          : <WallpaperSurface selection={selection} mode={mode} />}
+          : <WallpaperSurface selection={selection} mode={mode} brightness={brightness} />}
       </div>
       <p className={css.current}>
         {selection === null ? t('none') : `${t('current')}：${selection.name}`}
@@ -96,6 +102,29 @@ export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
         )}
         <button type="button" className={css.actionButton} onClick={() => actions.restoreDefault()}>
           {t('restore')}
+        </button>
+      </div>
+      <div className={css.controls}>
+        <span className={css.controlsLabel}>{t('brightness.label')}</span>
+        <input
+          className={css.brightnessSlider}
+          type="range"
+          min={WALLPAPER_BRIGHTNESS_MIN}
+          max={WALLPAPER_BRIGHTNESS_MAX}
+          step={WALLPAPER_BRIGHTNESS_STEP}
+          value={brightnessValue}
+          aria-label={t('brightness.label')}
+          onChange={event => actions.setBrightness(Number(event.currentTarget.value))}
+        />
+        <span className={css.brightnessValue}>{wallpaperBrightnessPercent(brightness)}%</span>
+        <span className={css.spacer} />
+        <button
+          type="button"
+          className={css.actionButton}
+          disabled={brightnessValue === WALLPAPER_BRIGHTNESS_DEFAULT}
+          onClick={() => actions.setBrightness(WALLPAPER_BRIGHTNESS_DEFAULT)}
+        >
+          {t('brightness.reset')}
         </button>
       </div>
       {uploadError !== undefined && <p className={css.error}>{uploadError}</p>}

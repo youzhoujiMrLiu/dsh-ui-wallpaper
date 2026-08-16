@@ -145,6 +145,39 @@ describe('WallpaperSettings', () => {
     expect(disableSpy).toHaveBeenCalledOnce()
     expect(restoreSpy).toHaveBeenCalledOnce()
   })
+
+  it('renders the brightness slider at the stored multiplier with a live percent readout', () => {
+    mount(makeApi(), { selection: { kind: 'image', src: '/eva.jpg', name: 'eva.jpg' }, brightness: 1.5 })
+    const slider = screen.getByLabelText('亮度') as HTMLInputElement
+    expect(slider.type).toBe('range')
+    expect(slider.value).toBe('1.5')
+    expect(slider.min).toBe('0.2')
+    expect(slider.max).toBe('2')
+    expect(slider.step).toBe('0.05')
+    expect(screen.getByText('150%')).toBeDefined()
+    expect((screen.getByText('重置亮度') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('normalizes a missing legacy brightness to the neutral slider position', () => {
+    mount(makeApi(), { selection: { kind: 'image', src: '/eva.jpg', name: 'eva.jpg' } })
+    expect((screen.getByLabelText('亮度') as HTMLInputElement).value).toBe('1')
+    expect(screen.getByText('100%')).toBeDefined()
+    expect((screen.getByText('重置亮度') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('writes slider changes through the store action', () => {
+    const { actions } = mount()
+    const spy = vi.spyOn(actions, 'setBrightness')
+    fireEvent.change(screen.getByLabelText('亮度'), { target: { value: '0.8' } })
+    expect(spy).toHaveBeenCalledWith(0.8)
+  })
+
+  it('resets the brightness to neutral through the store action', () => {
+    const { actions } = mount(makeApi(), { brightness: 0.5 })
+    const spy = vi.spyOn(actions, 'setBrightness')
+    fireEvent.click(screen.getByText('重置亮度'))
+    expect(spy).toHaveBeenCalledWith(1)
+  })
 })
 
 describe('uploadWallpaper', () => {

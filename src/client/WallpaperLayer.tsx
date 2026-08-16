@@ -23,11 +23,11 @@ export type WallpaperLayerProps =
  * @returns null while disabled, otherwise a body-level media layer.
  */
 export function WallpaperLayer(props: WallpaperLayerProps): ReactNode {
-  const { selection, mode } = props.useStore(s => s)
+  const { selection, mode, brightness } = props.useStore(s => s)
   if (selection === null) return null
   return createPortal(
     <div className={css.layer} aria-hidden="true" data-wallpaper-layer>
-      <WallpaperSurface selection={selection} mode={mode} />
+      <WallpaperSurface selection={selection} mode={mode} brightness={brightness} />
     </div>,
     document.body,
   )
