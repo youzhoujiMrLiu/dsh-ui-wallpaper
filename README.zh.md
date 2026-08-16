@@ -13,14 +13,18 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 皮肤由本包拥有的三个独立贡献组成：
 
 - **Token 叠加层** — `ctx.theme.overrideTokens()` 为 `--dsw-alias-bg-base` 与 `--dsw-specific-sidebar-fill` 在深浅两套色板各叠加 60% 半透明混合。折叠按 token、按色彩模式进行，用户的深浅色偏好不受影响；卸载插件即恢复原始不透明 token。
-- **背景层** — `shell.overlay` 注册项把固定、点击穿透的媒体面通过 portal 挂到 `document.body` 并使用负 z-index，因此应用内容绘制在其上，而半透明列 token 让媒体透出。图片与 GIF 支持平铺、填充、适应、拉伸；视频支持填充、适应、拉伸（平铺回退为填充）。
+- **背景层** — `shell.overlay` 注册项把固定、点击穿透的媒体面通过 portal 挂到 `document.body` 并使用负 z-index，因此应用内容绘制在其上，而半透明列 token 让媒体透出。图片与 GIF 支持平铺、填充、适应、拉伸；视频支持填充、适应、拉伸（平铺回退为填充）。整个媒体面统一施加 CSS `brightness()` 滤镜实现 20%–200% 亮度调节，对图片、GIF、视频与平铺背景同样生效。
 - **Host 路由** — `POST /dsh-wallpaper/media` 将所选文件原子替换存储到 `$DSH_HOME/wallpaper`，`GET /dsh-wallpaper/media` 以 nosniff 内容类型回读。路由位于浏览器信任栅栏之后（loopback 加 `trustedHosts` 配置）；接受的格式即 `src/model/wallpaper.ts` 里的共享 MIME 白名单。
 
-设置页包含实时预览、四种显示方式、本地文件选择（`image/*` 加 mp4/webm/ogg 视频）以及关闭/恢复默认操作。持久化偏好是 `dsh.wallpaper` store；只保存 URL 与显示方式，因此媒体字节落在磁盘而不是 localStorage。默认壁纸仍是 `/eva.jpg`（外壳静态资源 `apps/web/public/eva.jpg`），使用填充方式。
+设置页包含实时预览、四种显示方式、亮度滑块（20%–200%，实时作用于预览与背景）与本地文件选择（`image/*` 加 mp4/webm/ogg 视频）以及关闭/恢复默认操作。持久化偏好是 `dsh.wallpaper` store；只保存 URL、显示方式与亮度倍率，因此媒体字节落在磁盘而不是 localStorage。默认壁纸仍是 `/eva.jpg`（外壳静态资源 `apps/web/public/eva.jpg`），使用填充方式。亮度功能上线前持久化的偏好没有亮度字段，读取时按 100% 显示（观感不变），首次调整后该字段即随偏好持久化。
 
 两个布局配合项保证染色只有一层：AppFrame 不画背景（body 拥有底色）、SidebarRoot 内容区画透明（布局列画填充色）。没有本皮肤时两者外观与原来完全一致；启用后壁纸从每一列单层透出，不会层层叠加变暗。
 
 内容卡片、代码块、输入框等凸起表面保留自身填充，文字在媒体上仍然可读。
+
+## 亮度控制
+
+设置页提供 20%–200% 的亮度滑块，拖动时实时作用于预览与背景。实现上是对整个媒体面统一施加一个 CSS `brightness()` 滤镜：图片、GIF、视频与平铺背景共用同一条路径，动图与视频的播放完全不受影响，浏览器在 GPU 上合成也不增加渲染负担。亮度倍率与壁纸选择、显示方式一起持久化在 `dsh.wallpaper` store，重启后仍然生效；「重置亮度」按钮一键恢复 100%，「恢复默认」会把亮度与壁纸、显示方式一并还原。亮度功能上线前持久化的偏好没有亮度字段，读取时按 100% 显示（观感不变），首次调整后该字段即随偏好持久化。
 
 ## 安装
 
