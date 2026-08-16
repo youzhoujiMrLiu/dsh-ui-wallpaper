@@ -1,9 +1,10 @@
 /**
  * Wallpaper settings page: a live preview of the current selection, the four
- * layout modes, brightness and playback-speed sliders over the shared
- * surface, local-file upload through the host route, and disable/restore
- * actions. Selection, mode, brightness, and speed ride the shared store;
- * upload failures render inline while the input keeps its value cleared.
+ * layout modes, a brightness slider and a typeable playback-speed input with
+ * step buttons over the shared surface, local-file upload through the host
+ * route, and disable/restore actions. Selection, mode, brightness, and speed
+ * ride the shared store; upload failures render inline while the input keeps
+ * its value cleared.
  */
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import type {
@@ -13,8 +14,9 @@ import {
   WALLPAPER_ACCEPT, WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX,
   WALLPAPER_BRIGHTNESS_MIN, WALLPAPER_BRIGHTNESS_STEP, WALLPAPER_MODES,
   WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN,
-  WALLPAPER_SPEED_STEP, wallpaperBrightness, wallpaperBrightnessPercent,
-  wallpaperPlaybackSpeed, wallpaperPlaybackSpeedLabel,
+  wallpaperBrightness, wallpaperBrightnessPercent,
+  wallpaperPlaybackSpeed, wallpaperPlaybackSpeedLabel, wallpaperSpeedStepDown,
+  wallpaperSpeedStepUp,
 } from '../model/wallpaper.ts'
 import type { WallpaperInjected } from './api.ts'
 import type { createWallpaperStore } from './stores.ts'
@@ -45,6 +47,22 @@ export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
   const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const [uploadError, setUploadError] = useState<string | undefined>(undefined)
+  // Raw text of the speed input while the user types (partial values like
+  // "1." must survive a round trip); undefined means "mirror the store".
+  const [speedText, setSpeedText] = useState<string | undefined>(undefined)
+
+  /** Write a concrete speed and drop any in-flight input text. */
+  const commitSpeed = (value: number): void => {
+    setSpeedText(undefined)
+    actions.setSpeed(value)
+  }
+
+  const handleSpeedInput = (event: ChangeEvent<HTMLInputElement>): void => {
+    const text = event.currentTarget.value
+    setSpeedText(text)
+    const parsed = Number(text)
+    if (text.trim() !== '' && Number.isFinite(parsed)) actions.setSpeed(parsed)
+  }
 
   const handleFiles = (event: ChangeEvent<HTMLInputElement>): void => {
     const input = event.currentTarget
@@ -135,25 +153,42 @@ export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
       </div>
       <div className={css.controls}>
         <span className={css.controlsLabel}>{t('speed.label')}</span>
+        <button
+          type="button"
+          className={css.stepButton}
+          aria-label={t('speed.slower')}
+          disabled={speedUnavailable || speedValue <= WALLPAPER_SPEED_MIN}
+          onClick={() => commitSpeed(speedValue - wallpaperSpeedStepDown(speedValue))}
+        >
+          {'▼'}
+        </button>
         <input
-          className={css.slider}
-          type="range"
-          min={WALLPAPER_SPEED_MIN}
-          max={WALLPAPER_SPEED_MAX}
-          step={WALLPAPER_SPEED_STEP}
-          value={speedValue}
+          className={css.speedInput}
+          type="text"
+          inputMode="decimal"
+          value={speedText ?? String(speedValue)}
           aria-label={t('speed.label')}
           disabled={speedUnavailable}
           title={speedUnavailable ? t('speed.tileHint') : undefined}
-          onChange={event => actions.setSpeed(Number(event.currentTarget.value))}
+          onChange={handleSpeedInput}
+          onBlur={() => setSpeedText(undefined)}
         />
+        <button
+          type="button"
+          className={css.stepButton}
+          aria-label={t('speed.faster')}
+          disabled={speedUnavailable || speedValue >= WALLPAPER_SPEED_MAX}
+          onClick={() => commitSpeed(speedValue + wallpaperSpeedStepUp(speedValue))}
+        >
+          {'▲'}
+        </button>
         <span className={css.sliderValue}>{wallpaperPlaybackSpeedLabel(speed)}</span>
         <span className={css.spacer} />
         <button
           type="button"
           className={css.actionButton}
           disabled={speedValue === WALLPAPER_SPEED_DEFAULT}
-          onClick={() => actions.setSpeed(WALLPAPER_SPEED_DEFAULT)}
+          onClick={() => commitSpeed(WALLPAPER_SPEED_DEFAULT)}
         >
           {t('speed.reset')}
         </button>

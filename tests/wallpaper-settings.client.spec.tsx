@@ -179,30 +179,99 @@ describe('WallpaperSettings', () => {
     expect(spy).toHaveBeenCalledWith(1)
   })
 
-  it('renders the speed slider at the stored multiplier with a live label readout', () => {
+  it('renders the typeable speed input at the stored multiplier with a live label readout', () => {
     mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover', speed: 1.5 })
-    const slider = screen.getByLabelText('播放速度') as HTMLInputElement
-    expect(slider.type).toBe('range')
-    expect(slider.value).toBe('1.5')
-    expect(slider.min).toBe('0.25')
-    expect(slider.max).toBe('4')
-    expect(slider.step).toBe('0.25')
+    const input = screen.getByLabelText('播放速度') as HTMLInputElement
+    expect(input.type).toBe('text')
+    expect(input.inputMode).toBe('decimal')
+    expect(input.value).toBe('1.5')
     expect(screen.getByText('1.5×')).toBeDefined()
     expect((screen.getByText('重置速度') as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByLabelText('加速') as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByLabelText('减速') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('normalizes a missing legacy speed to the native slider position', () => {
+  it('normalizes a missing legacy speed to the native input position', () => {
     mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' } })
     expect((screen.getByLabelText('播放速度') as HTMLInputElement).value).toBe('1')
     expect(screen.getByText('1×')).toBeDefined()
     expect((screen.getByText('重置速度') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('writes speed slider changes through the store action', () => {
+  it('commits typed speed values through the store action', () => {
     const { actions } = mount()
     const spy = vi.spyOn(actions, 'setSpeed')
     fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '2' } })
     expect(spy).toHaveBeenCalledWith(2)
+  })
+
+  it('commits partial typed values and keeps the raw text until blur', () => {
+    const { actions } = mount()
+    const spy = vi.spyOn(actions, 'setSpeed')
+    const input = screen.getByLabelText('播放速度') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '1.' } })
+    expect(spy).toHaveBeenCalledWith(1)
+    expect(input.value).toBe('1.')
+    fireEvent.blur(input)
+    expect(input.value).toBe('1')
+  })
+
+  it('ignores unparsable input and snaps back to the normalized value on blur', () => {
+    const { actions } = mount(makeApi(), { speed: 1.5 })
+    const spy = vi.spyOn(actions, 'setSpeed')
+    const input = screen.getByLabelText('播放速度') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'abc' } })
+    expect(spy).not.toHaveBeenCalled()
+    fireEvent.blur(input)
+    expect(input.value).toBe('1.5')
+  })
+
+  it('ignores an empty input and snaps back to the normalized value on blur', () => {
+    const { actions } = mount(makeApi(), { speed: 1.5 })
+    const spy = vi.spyOn(actions, 'setSpeed')
+    const input = screen.getByLabelText('播放速度') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '' } })
+    expect(spy).not.toHaveBeenCalled()
+    expect(input.value).toBe('')
+    fireEvent.blur(input)
+    expect(input.value).toBe('1.5')
+  })
+
+  it('steps the speed up by 0.1 below 1× and by 0.5 from 1× up', () => {
+    const below = mount(makeApi(), { speed: 0.9 })
+    const belowSpy = vi.spyOn(below.actions, 'setSpeed')
+    fireEvent.click(screen.getByLabelText('加速'))
+    expect(belowSpy).toHaveBeenCalledWith(1)
+    cleanup()
+    document.body.innerHTML = ''
+    const atNeutral = mount(makeApi(), { speed: 1 })
+    const neutralSpy = vi.spyOn(atNeutral.actions, 'setSpeed')
+    fireEvent.click(screen.getByLabelText('加速'))
+    expect(neutralSpy).toHaveBeenCalledWith(1.5)
+  })
+
+  it('steps the speed down by 0.1 at 1× and by 0.5 above 1×', () => {
+    const atNeutral = mount(makeApi(), { speed: 1 })
+    const neutralSpy = vi.spyOn(atNeutral.actions, 'setSpeed')
+    fireEvent.click(screen.getByLabelText('减速'))
+    expect(neutralSpy).toHaveBeenCalledWith(0.9)
+    cleanup()
+    document.body.innerHTML = ''
+    const above = mount(makeApi(), { speed: 1.5 })
+    const aboveSpy = vi.spyOn(above.actions, 'setSpeed')
+    fireEvent.click(screen.getByLabelText('减速'))
+    expect(aboveSpy).toHaveBeenCalledWith(1)
+  })
+
+  it('disables the step buttons at the speed bounds', () => {
+    mount(makeApi(), { speed: 0.1 })
+    expect((screen.getByLabelText('减速') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('加速') as HTMLButtonElement).disabled).toBe(false)
+    cleanup()
+    document.body.innerHTML = ''
+    mount(makeApi(), { speed: 5 })
+    expect((screen.getByLabelText('加速') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('减速') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('resets the speed to native through the store action', () => {

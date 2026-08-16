@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest'
 import {
   WALLPAPER_ACCEPT, WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX,
   WALLPAPER_BRIGHTNESS_MIN, WALLPAPER_FORMATS, WALLPAPER_MODES,
-  WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN,
-  wallpaperBrightness, wallpaperBrightnessFilter, wallpaperBrightnessPercent,
+  WALLPAPER_SPEED_COARSE_STEP, WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_FINE_STEP,
+  WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN, wallpaperBrightness,
+  wallpaperBrightnessFilter, wallpaperBrightnessPercent,
   wallpaperFormatByFileName, wallpaperFormatByMime, wallpaperPlaybackSpeed,
-  wallpaperPlaybackSpeedLabel, wallpaperRenderMode,
+  wallpaperPlaybackSpeedLabel, wallpaperRenderMode, wallpaperSpeedStepDown,
+  wallpaperSpeedStepUp,
 } from '../src/model/wallpaper.ts'
 
 describe('wallpaper media formats', () => {
@@ -100,6 +102,7 @@ describe('wallpaper playback speed', () => {
   it('keeps the speed bounds around the neutral multiplier', () => {
     expect(WALLPAPER_SPEED_MIN).toBeLessThan(WALLPAPER_SPEED_DEFAULT)
     expect(WALLPAPER_SPEED_DEFAULT).toBeLessThan(WALLPAPER_SPEED_MAX)
+    expect(WALLPAPER_SPEED_FINE_STEP).toBeLessThan(WALLPAPER_SPEED_COARSE_STEP)
   })
 
   it('collapses undefined and NaN multipliers to native speed', () => {
@@ -107,24 +110,44 @@ describe('wallpaper playback speed', () => {
     expect(wallpaperPlaybackSpeed(Number.NaN)).toBe(1)
   })
 
-  it('clamps out-of-range multipliers into the slider bounds', () => {
+  it('clamps out-of-range multipliers into the bounds', () => {
     expect(wallpaperPlaybackSpeed(0)).toBe(WALLPAPER_SPEED_MIN)
     expect(wallpaperPlaybackSpeed(-2)).toBe(WALLPAPER_SPEED_MIN)
-    expect(wallpaperPlaybackSpeed(0.2)).toBe(WALLPAPER_SPEED_MIN)
+    expect(wallpaperPlaybackSpeed(0.05)).toBe(WALLPAPER_SPEED_MIN)
     expect(wallpaperPlaybackSpeed(10)).toBe(WALLPAPER_SPEED_MAX)
   })
 
-  it('passes in-range multipliers through', () => {
+  it('quantizes multipliers to one decimal', () => {
+    expect(wallpaperPlaybackSpeed(0.95)).toBe(1)
+    expect(wallpaperPlaybackSpeed(1.24)).toBe(1.2)
+    expect(wallpaperPlaybackSpeed(4.96)).toBe(5)
+  })
+
+  it('passes in-range one-decimal multipliers through', () => {
     expect(wallpaperPlaybackSpeed(0.5)).toBe(0.5)
-    expect(wallpaperPlaybackSpeed(1.25)).toBe(1.25)
-    expect(wallpaperPlaybackSpeed(4)).toBe(4)
+    expect(wallpaperPlaybackSpeed(1.5)).toBe(1.5)
+    expect(wallpaperPlaybackSpeed(5)).toBe(5)
+  })
+
+  it('steps up by 0.1 below 1× and by 0.5 from 1× up', () => {
+    expect(wallpaperSpeedStepUp(0.1)).toBe(0.1)
+    expect(wallpaperSpeedStepUp(0.9)).toBe(0.1)
+    expect(wallpaperSpeedStepUp(1)).toBe(0.5)
+    expect(wallpaperSpeedStepUp(4.5)).toBe(0.5)
+  })
+
+  it('steps down by 0.5 above 1× and by 0.1 from 1× down', () => {
+    expect(wallpaperSpeedStepDown(0.1)).toBe(0.1)
+    expect(wallpaperSpeedStepDown(1)).toBe(0.1)
+    expect(wallpaperSpeedStepDown(1.5)).toBe(0.5)
+    expect(wallpaperSpeedStepDown(5)).toBe(0.5)
   })
 
   it('derives the multiplier label from the normalized value', () => {
-    expect(wallpaperPlaybackSpeedLabel(0.25)).toBe('0.25×')
+    expect(wallpaperPlaybackSpeedLabel(0.1)).toBe('0.1×')
     expect(wallpaperPlaybackSpeedLabel(1)).toBe('1×')
     expect(wallpaperPlaybackSpeedLabel(1.5)).toBe('1.5×')
-    expect(wallpaperPlaybackSpeedLabel(4)).toBe('4×')
+    expect(wallpaperPlaybackSpeedLabel(5)).toBe('5×')
     expect(wallpaperPlaybackSpeedLabel(undefined)).toBe('1×')
   })
 })

@@ -20,6 +20,8 @@ export const zh = {
   'brightness.label': '亮度',
   'brightness.reset': '重置亮度',
   'speed.label': '播放速度',
+  'speed.faster': '加速',
+  'speed.slower': '减速',
   'speed.reset': '重置速度',
   'speed.tileHint': '平铺模式下不支持变速播放',
 } satisfies Record<string, string>
@@ -47,6 +49,8 @@ export const en = {
   'brightness.label': 'Brightness',
   'brightness.reset': 'Reset brightness',
   'speed.label': 'Playback speed',
+  'speed.faster': 'Speed up',
+  'speed.slower': 'Slow down',
   'speed.reset': 'Reset speed',
   'speed.tileHint': 'Tiled mode does not support speed control',
 } satisfies Record<WallpaperKey, string>

@@ -52,7 +52,7 @@ describe('wallpaper store', () => {
     expect(store.getSnapshot().brightness).toBe(WALLPAPER_BRIGHTNESS_DEFAULT)
   })
 
-  it('clamps speed writes into the slider bounds and collapses NaN to native', () => {
+  it('clamps and quantizes speed writes and collapses NaN to native', () => {
     const store = instance()
     store.actions.setSpeed(1.5)
     expect(store.getSnapshot().speed).toBe(1.5)
@@ -60,6 +60,8 @@ describe('wallpaper store', () => {
     expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_MAX)
     store.actions.setSpeed(0)
     expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_MIN)
+    store.actions.setSpeed(0.95)
+    expect(store.getSnapshot().speed).toBe(1)
     store.actions.setSpeed(Number.NaN)
     expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_DEFAULT)
   })

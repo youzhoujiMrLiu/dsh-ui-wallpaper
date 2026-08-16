@@ -97,6 +97,48 @@
   cursor: default;
 }
 
+.stepButton {
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.stepButton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.speedInput {
+  width: 72px;
+  padding: 4px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.speedInput::-webkit-outer-spin-button,
+.speedInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.speedInput:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .sliderValue {
   color: var(--dsw-alias-label-secondary);
   font-size: 13px;

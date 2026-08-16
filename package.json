@@ -1,7 +1,7 @@
 {
   "name": "dsh-ui-wallpaper",
   "description": "Wallpaper plugin for the DeepSeek Harness web GUI: translucent app surfaces over a user-picked local image, GIF, or video background",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

@@ -123,35 +123,60 @@ export function wallpaperBrightnessPercent(value: number | undefined): number {
   return Math.round(wallpaperBrightness(value) * 100)
 }
 
-/** Playback-speed slider floor: 0.25× (quarter speed). */
-export const WALLPAPER_SPEED_MIN = 0.25
+/** Playback-speed floor: 0.1×. */
+export const WALLPAPER_SPEED_MIN = 0.1
 
-/** Playback-speed slider ceiling: 4×. */
-export const WALLPAPER_SPEED_MAX = 4
-
-/** Playback-speed slider step (quarter-speed ticks). */
-export const WALLPAPER_SPEED_STEP = 0.25
+/** Playback-speed ceiling: 5×. */
+export const WALLPAPER_SPEED_MAX = 5
 
 /** Neutral playback speed (1×); also the fallback for pre-speed preferences. */
 export const WALLPAPER_SPEED_DEFAULT = 1
 
+/** Step below 1×: 0.1 per press. */
+export const WALLPAPER_SPEED_FINE_STEP = 0.1
+
+/** Step from 1× up: 0.5 per press. */
+export const WALLPAPER_SPEED_COARSE_STEP = 0.5
+
 /**
- * Normalize a playback-speed multiplier into the slider bounds. undefined and
- * NaN collapse to neutral: preferences persisted before the speed feature
- * shipped have no such field, and those states must play at native speed.
- * @param value - raw multiplier; undefined for legacy states.
- * @returns the clamped multiplier, neutral when the value is unusable.
+ * Normalize a playback-speed multiplier into the bounds with 0.1 precision.
+ * undefined and NaN collapse to neutral: preferences persisted before the
+ * speed feature shipped have no such field, and those states must play at
+ * native speed.
+ * @param value - raw multiplier (typed input or button arithmetic).
+ * @returns the clamped multiplier rounded to one decimal, neutral when unusable.
  */
 export function wallpaperPlaybackSpeed(value: number | undefined): number {
   if (value === undefined || Number.isNaN(value)) return WALLPAPER_SPEED_DEFAULT
-  return Math.min(WALLPAPER_SPEED_MAX, Math.max(WALLPAPER_SPEED_MIN, value))
+  const clamped = Math.min(WALLPAPER_SPEED_MAX, Math.max(WALLPAPER_SPEED_MIN, value))
+  return Math.round(clamped * 10) / 10
 }
 
 /**
- * Human-facing multiplier label for the speed slider readout.
+ * The step the speed-up button applies at a given value: fine (0.1) below
+ * 1×, coarse (0.5) from 1× up.
+ * @param value - current normalized multiplier.
+ * @returns the step amount for one press.
+ */
+export function wallpaperSpeedStepUp(value: number): number {
+  return value < WALLPAPER_SPEED_DEFAULT ? WALLPAPER_SPEED_FINE_STEP : WALLPAPER_SPEED_COARSE_STEP
+}
+
+/**
+ * The step the slow-down button applies at a given value: coarse (0.5) above
+ * 1×, fine (0.1) from 1× down.
+ * @param value - current normalized multiplier.
+ * @returns the step amount for one press.
+ */
+export function wallpaperSpeedStepDown(value: number): number {
+  return value > WALLPAPER_SPEED_DEFAULT ? WALLPAPER_SPEED_COARSE_STEP : WALLPAPER_SPEED_FINE_STEP
+}
+
+/**
+ * Human-facing multiplier label for the speed readout.
  * @param value - raw multiplier; normalized by {@link wallpaperPlaybackSpeed}.
- * @returns the rounded label (e.g. `1.5×`).
+ * @returns the label (e.g. `1.5×`).
  */
 export function wallpaperPlaybackSpeedLabel(value: number | undefined): string {
-  return `${Math.round(wallpaperPlaybackSpeed(value) * 100) / 100}×`
+  return `${wallpaperPlaybackSpeed(value)}×`
 }
