@@ -61,7 +61,7 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 - **场景与网页壁纸**通过 WE 自带的命令行（`-control openWallpaper -playInWindow`）弹出一个独立的「Wallpaper Pop-out」窗口，可选应用你保存过的 WE 预设与任意属性覆盖（例如关掉时钟，避免录屏把冻结的时间烙进视频），把窗口置顶后用 ffmpeg（`gdigrab`，H.264）录制，随后自动关闭——**你的桌面壁纸和它的 WE 设置全程不被改动**。属性值与命名预设读取自 WE 的 `config.json`（`wproperties` / `wpresets`），并按壁纸定义的控件渲染（布尔、滑条、下拉、颜色、文本）。
 - **应用类壁纸**会被拒绝并给出说明。
 
-录制需要 ffmpeg。插件按以下顺序解析：面板中用户指定的路径、**内置的 `vendor/ffmpeg/ffmpeg.exe`**、`$PATH`、常见安装目录——面板会明确显示实际使用的是哪一个，因此一台只有 Windows + Wallpaper Engine + 本插件的机器完全自给自足。内置版本为 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) 的 GPLv3 essentials 构建（许可证与构建说明随附于 `vendor/ffmpeg/`），它以独立进程调用，不与插件链接。WE 与 ffmpeg 的路径覆盖按机器持久化在 `$DSH_HOME/wallpaper/we-settings.json`。
+录制需要 ffmpeg，插件让这一步零配置：当机器上没有可用的 ffmpeg 时，导入面板提供一键「下载录制组件」，从官方构建下载（优先 [BtbN GitHub 发布版](https://github.com/BtbN/FFmpeg-Builds)，[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) 兜底，每个源重试两次；两者均为 GPLv3，许可证文本随可执行文件一同安装），并用 Windows 自带的 Expand-Archive 解压到 `$DSH_HOME/wallpaper/ffmpeg`——无需管理员权限、不修改 `$PATH`，面板实时显示下载进度。解析顺序：面板中用户指定的路径、插件管理的安装、`$PATH`、常见安装目录，面板会明确显示实际使用的是哪一个。下载地址可通过 `we.ffmpegDownloadUrl` 配置镜像；视频壁纸完全不依赖 ffmpeg，离线机器依然可以走直接复制路径。WE 与 ffmpeg 的路径覆盖按机器持久化在 `$DSH_HOME/wallpaper/we-settings.json`。
 
 已知录制说明：录屏无声（无音轨——音乐类壁纸导入后为静音视频）；弹窗实际尺寸跟随 WE 的 DPI 处理（录制会自动取偶像素）；录制期间弹窗会在屏幕上显示一段时间。
 

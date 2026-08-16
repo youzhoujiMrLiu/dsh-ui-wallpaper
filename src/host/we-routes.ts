@@ -109,6 +109,18 @@ export function createWeRoutes(options: WeRoutesOptions): { handle(req: Incoming
           writeJson(res, 200, job)
           return
         }
+        if (method === 'POST' && sub === 'ffmpeg') {
+          const installId = engine.installFfmpeg()
+          writeJson(res, 200, { installId })
+          return
+        }
+        if (method === 'GET' && sub === 'ffmpeg') {
+          const id = url.searchParams.get('id') ?? ''
+          const install = engine.getFfmpegInstall(id)
+          if (install === undefined) throw new WallpaperHttpError(404, '找不到该下载任务')
+          writeJson(res, 200, install)
+          return
+        }
         throw new WallpaperHttpError(404, 'not found')
       } catch (error) {
         const status = error instanceof WallpaperHttpError ? error.status : 500

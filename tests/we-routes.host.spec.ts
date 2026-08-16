@@ -17,6 +17,8 @@ interface FakeEngine {
   saveSettings: WeEngine['saveSettings']
   startImport: WeEngine['startImport']
   getImport: WeEngine['getImport']
+  installFfmpeg: WeEngine['installFfmpeg']
+  getFfmpegInstall: WeEngine['getFfmpegInstall']
 }
 
 const STATUS: WeStatus = { available: true, supported: true, version: '2.8.42', minVersion: '2.8.0', weDir: 'D:/WE', workshopDirs: ['D:/workshop'] }
@@ -30,6 +32,8 @@ function fakeEngine(overrides: Partial<FakeEngine> = {}): FakeEngine {
     saveSettings: vi.fn(() => Promise.resolve({ status: STATUS })),
     startImport: vi.fn(() => 'job-1'),
     getImport: vi.fn(() => undefined),
+    installFfmpeg: vi.fn(() => 'install-1'),
+    getFfmpegInstall: vi.fn(() => undefined),
     ...overrides,
   }
 }
@@ -189,6 +193,30 @@ describe('we import routes', () => {
       body: 'nope',
     })
     expect(badJson.status).toBe(400)
+  })
+})
+
+describe('we ffmpeg install routes', () => {
+  it('starts (or joins) one installation and reports its progress', async () => {
+    const started = await request('/ffmpeg', { method: 'POST' })
+    expect(started.status).toBe(200)
+    expect(started.json).toMatchObject({ installId: 'install-1' })
+
+    engine.getFfmpegInstall = vi.fn(() => ({ id: 'install-1', state: 'downloading' as const, receivedBytes: 123 }))
+    const progress = await request('/ffmpeg?id=install-1')
+    expect(progress.status).toBe(200)
+    expect(progress.json).toMatchObject({ state: 'downloading', receivedBytes: 123 })
+
+    engine.getFfmpegInstall = vi.fn(() => undefined)
+    const missing = await request('/ffmpeg?id=nope')
+    expect(missing.status).toBe(404)
+  })
+
+  it('surfaces engine errors from a failed installation start', async () => {
+    engine.installFfmpeg = vi.fn(() => { throw new Error('导入引擎已关闭') })
+    const response = await request('/ffmpeg', { method: 'POST' })
+    expect(response.status).toBe(500)
+    expect(response.json).toMatchObject({ error: '导入引擎已关闭' })
   })
 })
 

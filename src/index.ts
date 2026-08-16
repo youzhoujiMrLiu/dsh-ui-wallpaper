@@ -27,6 +27,8 @@ export interface WallpaperWeConfig {
   wallpaperEnginePath?: string
   /** User-specified ffmpeg path (overridable from the settings page). */
   ffmpegPath?: string
+  /** First-use ffmpeg download URL; defaults to the official gyan.dev build. */
+  ffmpegDownloadUrl?: string
   /** Overall recording budget in ms. */
   recordTimeoutMs?: number
   /** Wait after the pop-out opens before recording. */
@@ -53,6 +55,7 @@ const WeConfig = z.object({
   steamPath: z.string().default(''),
   wallpaperEnginePath: z.string().default(''),
   ffmpegPath: z.string().default(''),
+  ffmpegDownloadUrl: z.string().default(''),
   recordTimeoutMs: z.natural().default(340_000),
   settleMs: z.natural().default(6000),
 })
@@ -64,6 +67,7 @@ export const Config: z<WallpaperConfig> = z.object({
     steamPath: '',
     wallpaperEnginePath: '',
     ffmpegPath: '',
+    ffmpegDownloadUrl: '',
     recordTimeoutMs: 340_000,
     settleMs: 6000,
   }),
@@ -87,6 +91,7 @@ export function apply(ctx: Context, config: WallpaperConfig = {}): void {
     steamRoot: we.steamPath !== '' ? we.steamPath : undefined,
     wallpaperEnginePath: we.wallpaperEnginePath !== '' ? we.wallpaperEnginePath : undefined,
     ffmpegPath: we.ffmpegPath !== '' ? we.ffmpegPath : undefined,
+    ffmpegDownloadUrl: we.ffmpegDownloadUrl !== '' ? we.ffmpegDownloadUrl : undefined,
     recordTimeoutMs: we.recordTimeoutMs,
     settleMs: we.settleMs,
     mediaStore: createWallpaperMediaStore(root),

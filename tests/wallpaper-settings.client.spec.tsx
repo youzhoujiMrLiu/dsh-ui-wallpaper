@@ -28,6 +28,8 @@ function makeApi(overrides: Partial<WallpaperApi> = {}): WallpaperApi {
       saveSettings: vi.fn(() => Promise.resolve({ available: false, supported: false, minVersion: '2.8.0', workshopDirs: [] })),
       import: vi.fn(() => Promise.resolve('job')),
       importStatus: vi.fn(() => Promise.reject(new Error('unused'))),
+      ffmpegInstall: vi.fn(() => Promise.resolve('install')),
+      ffmpegInstallStatus: vi.fn(() => Promise.reject(new Error('unused'))),
     },
     ...overrides,
   }

@@ -14,16 +14,18 @@
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname, extname, join, resolve as resolvePath, sep } from 'node:path'
+import { dirname, extname, join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  encodeWePropertyOverrides, mergeWeCurrent, normalizeWePath, normalizeWeType,
-  parseLibraryFolders, parseProjectProperties, parseWeUserState,
-  parseWorkshopCache, weVersionSupported, WE_APP_ID, WE_MIN_VERSION,
-  WE_POPOUT_TITLE, WE_PREVIEW_EXTENSIONS, type WeImportJob, type WeImportOptions,
-  type WeStatus, type WeUserState, type WeWallpaperDetail, type WeWallpaperInfo,
+  encodeWePropertyOverrides, FFMPEG_DOWNLOAD_SOURCES, mergeWeCurrent,
+  normalizeWePath, normalizeWeType, parseLibraryFolders,
+  parseProjectProperties, parseWeUserState, parseWorkshopCache,
+  weVersionSupported, WE_APP_ID, WE_MIN_VERSION, WE_POPOUT_TITLE,
+  WE_PREVIEW_EXTENSIONS, type FfmpegInstallState, type WeImportJob,
+  type WeImportOptions, type WeStatus, type WeUserState,
+  type WeWallpaperDetail, type WeWallpaperInfo,
 } from '../model/we.ts'
 import { WALLPAPER_API_PATH } from './routes.ts'
 import type { WallpaperMediaStore } from './media.ts'
@@ -34,23 +36,25 @@ export type { WeImportJob, WeStatus, WeUserState } from '../model/we.ts'
 /** Engine construction options (composition config plus the media store). */
 export interface WeEngineOptions {
   /** Forced Steam root; overrides registry discovery when present. */
-  steamRoot?: string
+  steamRoot?: string | undefined
   /** User-specified WE directory or wallpaper32/64.exe path. */
-  wallpaperEnginePath?: string
+  wallpaperEnginePath?: string | undefined
   /** User-specified ffmpeg path. */
-  ffmpegPath?: string
+  ffmpegPath?: string | undefined
+  /** Download URL for the first-use ffmpeg install; defaults to gyan.dev. */
+  ffmpegDownloadUrl?: string | undefined
   /** Overall recording budget in ms (default 340 s). */
-  recordTimeoutMs?: number
+  recordTimeoutMs?: number | undefined
   /** Wait after the pop-out opens before recording (default 6 s). */
-  settleMs?: number
+  settleMs?: number | undefined
   /** The media store recordings land in. */
   mediaStore: WallpaperMediaStore
 }
 
 /** Persisted per-machine overrides (the WE settings form writes these). */
 export interface WeSettingsOverrides {
-  wallpaperEnginePath?: string
-  ffmpegPath?: string
+  wallpaperEnginePath?: string | undefined
+  ffmpegPath?: string | undefined
 }
 
 /** Command exit outcome for the short-lived WE CLI calls. */
@@ -64,7 +68,7 @@ interface RunResult {
 interface WeDiscovery {
   weDir: string
   cliExe: string
-  version?: string
+  version: string | undefined
   workshopDirs: string[]
 }
 
@@ -76,6 +80,14 @@ export interface WeFileSystem {
   listDir(path: string): Promise<string[]>
   spawnCli(exe: string, args: string[], cwd: string, timeoutMs: number): Promise<RunResult>
   spawnRecorder(exe: string, args: string[], timeoutMs: number): Promise<{ code: number | null; stderr: string }>
+  /** Find an executable on PATH (`where`); undefined when absent. */
+  findOnPath(name: string): Promise<string | undefined>
+  /** The Steam install path from the registry, or undefined. */
+  registrySteamPath(): Promise<string | undefined>
+  /** Stream one URL to a local file, reporting received/total bytes. */
+  download(url: string, toPath: string, onProgress: (received: number, total: number | undefined) => void, signal: AbortSignal): Promise<void>
+  /** Unpack a ZIP archive into a directory (Windows Expand-Archive). */
+  expandZip(zipPath: string, toDir: string): Promise<void>
 }
 
 const realFileSystem: WeFileSystem = {
@@ -95,6 +107,57 @@ const realFileSystem: WeFileSystem = {
   },
   spawnCli: (exe, args, cwd, timeoutMs) => runCommand(exe, args, { cwd, timeoutMs }),
   spawnRecorder: (exe, args, timeoutMs) => runRecorder(exe, args, timeoutMs),
+  findOnPath: async (name) => {
+    try {
+      const result = await runCommand('where', [name], { timeoutMs: 5000 })
+      const first = result.stdout.split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
+      return first
+    } catch {
+      return undefined
+    }
+  },
+  registrySteamPath: async () => {
+    for (const [root, key, value] of [
+      ['HKCU', 'Software\\Valve\\Steam', 'SteamPath'],
+      ['HKLM', 'SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'],
+    ] as const) {
+      try {
+        const result = await runCommand('reg', ['query', `${root}\\${key}`, '/v', value], { timeoutMs: 10_000 })
+        const match = result.stdout.match(/REG_SZ\s+(.+)\s*$/m)
+        const path = match?.[1]?.trim()
+        if (path !== undefined && path !== '' && existsSync(path)) return path
+      } catch {
+        // A missing key is ordinary; the next candidate or the default answers.
+      }
+    }
+    return undefined
+  },
+  download: async (url, toPath, onProgress, signal) => {
+    const { createWriteStream } = await import('node:fs')
+    const { Readable, Transform } = await import('node:stream')
+    const { pipeline } = await import('node:stream/promises')
+    const response = await fetch(url, { signal })
+    if (!response.ok || response.body === null) throw new Error(`下载失败（HTTP ${response.status}）`)
+    const header = response.headers.get('content-length')
+    const total = header !== null && Number.isFinite(Number(header)) ? Number(header) : undefined
+    let received = 0
+    const counter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length
+        onProgress(received, total)
+        callback(null, chunk)
+      },
+    })
+    await pipeline(Readable.fromWeb(response.body as never), counter, createWriteStream(toPath))
+  },
+  expandZip: async (zipPath, toDir) => {
+    await mkdir(toDir, { recursive: true })
+    const result = await runCommand('powershell', [
+      '-NoProfile', '-NonInteractive', '-Command',
+      `Expand-Archive -LiteralPath '${zipPath.replaceAll("'", "''")}' -DestinationPath '${toDir.replaceAll("'", "''")}' -Force`,
+    ], { timeoutMs: 300_000 })
+    if (result.code !== 0) throw new Error(`解压失败：${result.stderr.slice(-300)}`)
+  },
 }
 
 /**
@@ -104,21 +167,36 @@ const realFileSystem: WeFileSystem = {
  * WE installed.
  */
 export class WeEngine {
-  private readonly opts: Required<Pick<WeEngineOptions, 'recordTimeoutMs' | 'settleMs'>> & WeEngineOptions
+  private readonly opts: {
+    steamRoot?: string | undefined
+    wallpaperEnginePath?: string | undefined
+    ffmpegPath?: string | undefined
+    ffmpegDownloadUrl?: string | undefined
+    recordTimeoutMs: number
+    settleMs: number
+    mediaStore: WallpaperMediaStore
+  }
   private readonly fs: WeFileSystem
   private discovery: WeDiscovery | undefined
   private discoveryError: string | undefined
   private overrides: WeSettingsOverrides | undefined
   private overridesLoaded = false
   private readonly jobs = new Map<string, WeImportJob>()
+  private readonly ffmpegInstalls = new Map<string, FfmpegInstallState>()
+  private activeInstallId: string | undefined
+  private installAbort: AbortController | undefined
   private activeRecorder: ChildProcess | undefined
   private disposed = false
 
   constructor(options: WeEngineOptions, fs: WeFileSystem = realFileSystem) {
     this.opts = {
-      recordTimeoutMs: 340_000,
-      settleMs: 6000,
-      ...options,
+      steamRoot: options.steamRoot,
+      wallpaperEnginePath: options.wallpaperEnginePath,
+      ffmpegPath: options.ffmpegPath,
+      ffmpegDownloadUrl: options.ffmpegDownloadUrl,
+      recordTimeoutMs: options.recordTimeoutMs ?? 340_000,
+      settleMs: options.settleMs ?? 6000,
+      mediaStore: options.mediaStore,
     }
     this.fs = fs
   }
@@ -126,6 +204,90 @@ export class WeEngine {
   /** One import job by id, or undefined. */
   getImport(id: string): WeImportJob | undefined {
     return this.jobs.get(id)
+  }
+
+  /** One ffmpeg installation job by id, or undefined. */
+  getFfmpegInstall(id: string): FfmpegInstallState | undefined {
+    return this.ffmpegInstalls.get(id)
+  }
+
+  /**
+   * Start (or join) the first-use ffmpeg installation: downloads the official
+   * gyan.dev build into the media root's `ffmpeg` folder, unpacks it with
+   * Windows Expand-Archive, and lands `ffmpeg.exe` where the resolver finds
+   * it. One installation runs at a time; later callers receive the same id.
+   * @returns the installation job id.
+   */
+  installFfmpeg(): string {
+    if (this.disposed) throw new Error('导入引擎已关闭')
+    if (this.activeInstallId !== undefined) return this.activeInstallId
+    const job: FfmpegInstallState = { id: randomUUID(), state: 'downloading', receivedBytes: 0 }
+    this.ffmpegInstalls.set(job.id, job)
+    this.activeInstallId = job.id
+    void this.runFfmpegInstall(job).catch((error: unknown) => {
+      job.state = 'error'
+      job.error = error instanceof Error ? error.message : String(error)
+    })
+    return job.id
+  }
+
+  /** Download, unpack, and land ffmpeg.exe for one installation job. */
+  private async runFfmpegInstall(job: FfmpegInstallState): Promise<void> {
+    const root = this.opts.mediaStore.root
+    const installDir = join(root, 'ffmpeg')
+    const work = await mkdtemp(join(tmpdir(), 'dsh-ffmpeg-'))
+    const zipPath = join(work, 'ffmpeg.zip')
+    const extractDir = join(work, 'extract')
+    const controller = new AbortController()
+    this.installAbort = controller
+    try {
+      const sources = this.opts.ffmpegDownloadUrl !== undefined && this.opts.ffmpegDownloadUrl !== ''
+        ? [this.opts.ffmpegDownloadUrl]
+        : [...FFMPEG_DOWNLOAD_SOURCES]
+      let lastError: unknown
+      for (const url of sources) {
+        // Two attempts per source: mid-stream resets are common on slow links.
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+          if (controller.signal.aborted) throw new Error('下载已取消')
+          try {
+            await this.fs.download(url, zipPath, (received, total) => {
+              job.receivedBytes = received
+              if (total !== undefined && total > 0) job.totalBytes = total
+            }, controller.signal)
+            lastError = undefined
+            break
+          } catch (error) {
+            lastError = error
+            if (attempt < 2) await delay(1500)
+          }
+        }
+        if (lastError === undefined) break
+      }
+      if (lastError !== undefined) {
+        throw new Error(`下载录制组件失败：${lastError instanceof Error ? lastError.message : String(lastError)}（可稍后重试，或在设置中手动指定 ffmpeg 路径）`)
+      }
+      const zipInfo = await this.fs.stat(zipPath)
+      if (zipInfo === undefined || !zipInfo.isFile() || zipInfo.size === 0) throw new Error('下载的 ffmpeg 压缩包为空')
+      job.state = 'installing'
+      await this.fs.expandZip(zipPath, extractDir)
+      const exe = await findFileIn(this.fs, extractDir, 'ffmpeg.exe', 3)
+      if (exe === undefined) throw new Error('下载的压缩包中没有找到 ffmpeg.exe，请在设置中手动指定 ffmpeg 路径')
+      await mkdir(installDir, { recursive: true })
+      await copyOrMove(exe, join(installDir, 'ffmpeg.exe'))
+      // Ship the license texts alongside the executable for GPL compliance.
+      for (const [name, target] of [['LICENSE', 'LICENSE.txt'], ['README.txt', 'README.txt']] as const) {
+        const source = await findFileIn(this.fs, extractDir, name, 2)
+        if (source !== undefined) await copyOrMove(source, join(installDir, target)).catch(() => {})
+      }
+      job.state = 'done'
+    } catch (error) {
+      job.state = 'error'
+      job.error = controller.signal.aborted ? '下载已取消' : error instanceof Error ? error.message : String(error)
+    } finally {
+      if (this.installAbort === controller) this.installAbort = undefined
+      if (this.activeInstallId === job.id) this.activeInstallId = undefined
+      await rm(work, { recursive: true, force: true }).catch(() => {})
+    }
   }
 
   /** Report the WE / ffmpeg situation for the settings panel. */
@@ -156,7 +318,7 @@ export class WeEngine {
     status.weDir = discovery.weDir
     status.cliExe = discovery.cliExe
     status.workshopDirs = discovery.workshopDirs
-    status.version = discovery.version
+    if (discovery.version !== undefined) status.version = discovery.version
     if (discovery.version !== undefined && !weVersionSupported(discovery.version)) {
       status.supported = false
       status.error = `Wallpaper Engine 版本 ${discovery.version} 过低，导入功能需要 ${WE_MIN_VERSION} 及以上版本，请更新后重试`
@@ -164,12 +326,7 @@ export class WeEngine {
     }
     status.supported = true
     const ffmpeg = await this.resolveFfmpeg()
-    if (ffmpeg === undefined) {
-      status.ffmpeg = undefined
-      // Video wallpapers still import without ffmpeg; scenes need recording.
-    } else {
-      status.ffmpeg = ffmpeg
-    }
+    if (ffmpeg !== undefined) status.ffmpeg = ffmpeg
     return status
   }
 
@@ -298,9 +455,10 @@ export class WeEngine {
     return job.id
   }
 
-  /** Close the pop-out and kill any in-flight recording (plugin dispose). */
+  /** Close the pop-out and kill any in-flight recording or install (plugin dispose). */
   async dispose(): Promise<void> {
     this.disposed = true
+    this.installAbort?.abort()
     if (this.activeRecorder !== undefined && this.activeRecorder.exitCode === null) {
       this.activeRecorder.kill()
     }
@@ -317,7 +475,7 @@ export class WeEngine {
     if (this.opts.steamRoot !== undefined && this.opts.steamRoot !== '' && this.fs.exists(this.opts.steamRoot)) {
       roots.add(this.opts.steamRoot)
     }
-    const registry = await readRegistrySteamPath(this.fs)
+    const registry = await this.fs.registrySteamPath()
     if (registry !== undefined) roots.add(registry)
     const fallback = join('C:', sep, 'Program Files (x86)', 'Steam')
     if (this.fs.exists(fallback)) roots.add(fallback)
@@ -532,26 +690,21 @@ export class WeEngine {
     return true
   }
 
-  /** Resolve ffmpeg from the override, the bundled copy, PATH, and common dirs. */
+  /** Resolve ffmpeg from the override, the installed copy, PATH, and common dirs. */
   private async resolveFfmpeg(): Promise<string | undefined> {
     const overrides = await this.loadOverrides()
     const configured = overrides.ffmpegPath ?? this.opts.ffmpegPath ?? ''
     if (configured !== '') {
       if (await this.validateFfmpegPath(configured) === undefined) return configured
     }
-    for (const candidate of bundledFfmpegCandidates()) {
-      if (await this.validateFfmpegPath(candidate) === undefined) return candidate
-    }
+    // The plugin-managed first-use installation wins over anything ambient.
+    const installed = join(this.opts.mediaStore.root, 'ffmpeg', 'ffmpeg.exe')
+    if (await this.validateFfmpegPath(installed) === undefined) return installed
     if (process.env.FFMPEG_PATH !== undefined && process.env.FFMPEG_PATH !== '') {
       if (await this.validateFfmpegPath(process.env.FFMPEG_PATH) === undefined) return process.env.FFMPEG_PATH
     }
-    try {
-      const result = await runCommand('where', ['ffmpeg'], { timeoutMs: 5000 })
-      const first = result.stdout.split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
-      if (first !== undefined && await this.validateFfmpegPath(first) === undefined) return first
-    } catch {
-      // `where` failing just means no PATH entry.
-    }
+    const onPath = await this.fs.findOnPath('ffmpeg')
+    if (onPath !== undefined && await this.validateFfmpegPath(onPath) === undefined) return onPath
     for (const candidate of commonFfmpegPaths()) {
       if (await this.validateFfmpegPath(candidate) === undefined) return candidate
     }
@@ -689,33 +842,39 @@ async function readWeVersion(fs: WeFileSystem, weDir: string): Promise<string | 
   return undefined
 }
 
-/** Read the Steam install path from the registry (`reg.exe`, no native deps). */
-async function readRegistrySteamPath(fs: WeFileSystem): Promise<string | undefined> {
-  for (const [root, key, value] of [
-    ['HKCU', 'Software\\Valve\\Steam', 'SteamPath'],
-    ['HKLM', 'SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'],
-  ] as const) {
-    try {
-      const result = await runCommand('reg', ['query', `${root}\\${key}`, '/v', value], { timeoutMs: 10_000 })
-      const match = result.stdout.match(/REG_SZ\s+(.+)\s*$/m)
-      const path = match?.[1]?.trim()
-      if (path !== undefined && path !== '' && fs.exists(path)) return path
-    } catch {
-      // A missing key is ordinary; the next candidate or the default answers.
+
+/** Search a directory tree (bounded depth) for one file name. */
+async function findFileIn(fs: WeFileSystem, dir: string, name: string, maxDepth: number): Promise<string | undefined> {
+  const direct = join(dir, name)
+  if (fs.exists(direct)) return direct
+  if (maxDepth <= 0) return undefined
+  let entries: string[]
+  try {
+    entries = await fs.listDir(dir)
+  } catch {
+    return undefined
+  }
+  for (const entry of entries) {
+    const child = join(dir, entry)
+    const info = await fs.stat(child)
+    if (info !== undefined && !info.isFile()) {
+      const found = await findFileIn(fs, child, name, maxDepth - 1)
+      if (found !== undefined) return found
     }
   }
   return undefined
 }
 
-/** Bundled ffmpeg locations (source tree and built lib layouts both probe). */
-function bundledFfmpegCandidates(): string[] {
-  const here = dirname(new URL(import.meta.url).pathname)
-  const base = process.platform === 'win32' && /^\/[A-Za-z]:/.test(here) ? here.slice(1) : here
-  return [
-    join(base, '..', 'vendor', 'ffmpeg', 'ffmpeg.exe'),
-    join(base, '..', '..', 'vendor', 'ffmpeg', 'ffmpeg.exe'),
-    join(resolvePath('.'), 'vendor', 'ffmpeg', 'ffmpeg.exe'),
-  ]
+/** Rename with a cross-device copy fallback (workshop may live on another drive). */
+async function copyOrMove(fromPath: string, toPath: string): Promise<void> {
+  try {
+    await rename(fromPath, toPath)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'EXDEV') throw error
+    await copyFile(fromPath, toPath)
+    await unlink(fromPath)
+  }
 }
 
 /** Common ffmpeg install locations probed last. */

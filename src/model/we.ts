@@ -130,6 +130,32 @@ export class WeImportValidationError extends Error {}
 export const WE_POPOUT_TITLE = 'Wallpaper Pop-out'
 
 /**
+ * The official ffmpeg Windows build sources the plugin downloads on first
+ * use when no usable ffmpeg exists, tried in order: the BtbN GitHub release
+ * (globally CDN-cached) first, then gyan.dev. Both are GPLv3 builds shipped
+ * as ZIPs Windows Expand-Archive can unpack. `we.ffmpegDownloadUrl` config
+ * replaces this list with one mirror URL.
+ */
+export const FFMPEG_DOWNLOAD_SOURCES = [
+  'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip',
+  'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip',
+] as const
+
+/** The download size the settings panel advertises (approximate, for the label). */
+export const FFMPEG_DOWNLOAD_SIZE_LABEL = '100–170 MB'
+
+/** One background ffmpeg installation job as reported to the client. */
+export interface FfmpegInstallState {
+  readonly id: string
+  state: 'downloading' | 'installing' | 'done' | 'error'
+  /** Bytes received so far (approximate; updates per chunk). */
+  receivedBytes: number
+  /** Total bytes when the server reports a content length. */
+  totalBytes?: number
+  error?: string
+}
+
+/**
  * Minimum Wallpaper Engine version whose command line drives the pop-out
  * window, preset application, and property overrides this import relies on.
  * Verified against 2.8.42; earlier releases predate the pop-out workflow.
@@ -231,10 +257,10 @@ export function parseProjectProperties(project: unknown): Record<string, WePrope
       type,
       text: typeof raw.text === 'string' ? raw.text : name,
       value: raw.value,
-      min: typeof raw.min === 'number' ? raw.min : undefined,
-      max: typeof raw.max === 'number' ? raw.max : undefined,
-      step: typeof raw.step === 'number' ? raw.step : undefined,
-      options,
+      ...(typeof raw.min === 'number' ? { min: raw.min } : {}),
+      ...(typeof raw.max === 'number' ? { max: raw.max } : {}),
+      ...(typeof raw.step === 'number' ? { step: raw.step } : {}),
+      ...(options !== undefined ? { options } : {}),
     }
   }
   return out
@@ -369,8 +395,8 @@ export function validateWeImportOptions(input: unknown): WeImportOptions {
     fps: clampNumber(input.fps, WE_IMPORT_BOUNDS.fps.min, WE_IMPORT_BOUNDS.fps.max, WE_IMPORT_BOUNDS.fps.default),
     width: clampNumber(input.width, WE_IMPORT_BOUNDS.size.min, WE_IMPORT_BOUNDS.size.max, 1920),
     height: clampNumber(input.height, WE_IMPORT_BOUNDS.size.min, WE_IMPORT_BOUNDS.size.max, 1080),
-    preset,
-    properties,
+    ...(preset !== undefined ? { preset } : {}),
+    ...(properties !== undefined ? { properties } : {}),
   }
 }
 

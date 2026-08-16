@@ -9,7 +9,8 @@ import {
   wallpaperFormatByFileName, wallpaperFormatByMime, type WallpaperKind,
 } from '../model/wallpaper.ts'
 import type {
-  WeImportJob, WeImportOptions, WeStatus, WeWallpaperDetail, WeWallpaperInfo,
+  FfmpegInstallState, WeImportJob, WeImportOptions, WeStatus, WeWallpaperDetail,
+  WeWallpaperInfo,
 } from '../model/we.ts'
 
 /** Host upload response: the durable URL plus the media kind. */
@@ -34,6 +35,10 @@ export interface WallpaperWeApi {
   import(options: WeImportOptions): Promise<string>
   /** Poll one import job. */
   importStatus(jobId: string): Promise<WeImportJob>
+  /** Start (or join) the first-use ffmpeg download; resolves with its id. */
+  ffmpegInstall(): Promise<string>
+  /** Poll one ffmpeg installation job. */
+  ffmpegInstallStatus(installId: string): Promise<FfmpegInstallState>
 }
 
 /** The host API surface injected into the settings registration. */
@@ -99,6 +104,11 @@ export const wallpaperWeApi: WallpaperWeApi = {
     return body.jobId
   },
   importStatus: async (jobId) => requestJson<WeImportJob>(`/dsh-wallpaper/we/import?id=${encodeURIComponent(jobId)}`),
+  ffmpegInstall: async () => {
+    const body = await requestJson<{ installId: string }>('/dsh-wallpaper/we/ffmpeg', { method: 'POST' })
+    return body.installId
+  },
+  ffmpegInstallStatus: async (installId) => requestJson<FfmpegInstallState>(`/dsh-wallpaper/we/ffmpeg?id=${encodeURIComponent(installId)}`),
 }
 
 /** GET or POST one JSON endpoint, translating host errors into Error messages. */

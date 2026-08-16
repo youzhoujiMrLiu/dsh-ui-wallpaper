@@ -11,7 +11,8 @@ import type { WallpaperApi } from './api.ts'
 import type { WallpaperKey } from './locales.ts'
 import type { WallpaperSelection } from './stores.ts'
 import {
-  wePropertyLabel, WE_IMPORT_BOUNDS, type WeImportJob, type WePropertySchema,
+  FFMPEG_DOWNLOAD_SIZE_LABEL, wePropertyLabel, WE_IMPORT_BOUNDS,
+  type FfmpegInstallState, type WeImportJob, type WePropertySchema,
   type WeStatus, type WeWallpaperDetail, type WeWallpaperInfo,
 } from '../model/we.ts'
 import css from './WallpaperSettings.module.css'
@@ -51,9 +52,51 @@ export function WeImport(props: WeImportProps): ReactNode {
   const [wePath, setWePath] = useState('')
   const [ffmpegPath, setFfmpegPath] = useState('')
   const [job, setJob] = useState<WeImportJob | undefined>(undefined)
+  const [install, setInstall] = useState<FfmpegInstallState | undefined>(undefined)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const polling = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+  const installPolling = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+
+  const stopInstallPolling = (): void => {
+    if (installPolling.current !== undefined) clearInterval(installPolling.current)
+    installPolling.current = undefined
+  }
+
+  const startFfmpegInstall = (): void => {
+    setError(undefined)
+    setNotice(undefined)
+    setInstall({ id: '', state: 'downloading', receivedBytes: 0 })
+    void (async () => {
+      try {
+        const installId = await api.we.ffmpegInstall()
+        setInstall({ id: installId, state: 'downloading', receivedBytes: 0 })
+        installPolling.current = setInterval(() => {
+          void (async () => {
+            const current = await api.we.ffmpegInstallStatus(installId)
+            setInstall(current)
+            if (current.state === 'done') {
+              stopInstallPolling()
+              setInstall(undefined)
+              setNotice(t('we.ffmpeg.installed'))
+              refresh()
+            } else if (current.state === 'error') {
+              stopInstallPolling()
+              setError(current.error ?? t('we.failed'))
+              setInstall(undefined)
+            }
+          })().catch((caught: unknown) => {
+            stopInstallPolling()
+            setError(caught instanceof Error ? caught.message : String(caught))
+            setInstall(undefined)
+          })
+        }, 1000)
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : String(caught))
+        setInstall(undefined)
+      }
+    })()
+  }
 
   const refresh = (): void => {
     setError(undefined)
@@ -85,6 +128,7 @@ export function WeImport(props: WeImportProps): ReactNode {
     refresh()
     return () => {
       if (polling.current !== undefined) clearInterval(polling.current)
+      stopInstallPolling()
     }
     // Run once on mount; the manual refresh button covers re-detection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,7 +143,7 @@ export function WeImport(props: WeImportProps): ReactNode {
         const loaded = await api.we.detail(selectedId)
         setDetail(loaded)
         const initial: Record<string, Scalar> = {}
-        for (const [name, schema] of Object.entries(loaded.properties)) {
+        for (const name of Object.keys(loaded.properties)) {
           initial[name] = toScalar(loaded.current[name])
         }
         setForm(initial)
@@ -143,8 +187,8 @@ export function WeImport(props: WeImportProps): ReactNode {
       fps: Number(fps),
       width: Number(width),
       height: Number(height),
-      preset: preset !== '' ? preset : undefined,
-      properties: Object.keys(differences).length > 0 ? differences : undefined,
+      ...(preset !== '' ? { preset } : {}),
+      ...(Object.keys(differences).length > 0 ? { properties: differences } : {}),
     }
     setError(undefined)
     setNotice(undefined)
@@ -205,10 +249,27 @@ export function WeImport(props: WeImportProps): ReactNode {
         <input className={css.weInput} type="text" value={wePath} placeholder="自动检测" onChange={event => setWePath(event.currentTarget.value)} />
         {status?.wallpaperEnginePathError !== undefined && <p className={css.error}>{status.wallpaperEnginePathError}</p>}
         <span className={css.controlsLabel}>{t('we.path.ffmpeg')}</span>
-        <input className={css.weInput} type="text" value={ffmpegPath} placeholder="内置 / PATH / 自动检测" onChange={event => setFfmpegPath(event.currentTarget.value)} />
+        <input className={css.weInput} type="text" value={ffmpegPath} placeholder="自动检测 / 首次使用时下载" onChange={event => setFfmpegPath(event.currentTarget.value)} />
         {status?.ffmpegPathError !== undefined && <p className={css.error}>{status.ffmpegPathError}</p>}
-        <button type="button" className={css.actionButton} onClick={savePaths} disabled={running}>{t('we.path.save')}</button>
-        <button type="button" className={css.actionButton} onClick={refresh} disabled={running}>{t('we.refresh')}</button>
+        <div className={css.weRow}>
+          <button type="button" className={css.actionButton} onClick={savePaths} disabled={running}>{t('we.path.save')}</button>
+          <button type="button" className={css.actionButton} onClick={refresh} disabled={running}>{t('we.refresh')}</button>
+          {status?.available && status.supported && status.ffmpeg === undefined && install === undefined && (
+            <button type="button" className={css.actionButton} onClick={startFfmpegInstall}>
+              {tf(t, 'we.ffmpeg.install', { size: FFMPEG_DOWNLOAD_SIZE_LABEL })}
+            </button>
+          )}
+        </div>
+        {install !== undefined && (
+          <p className={css.notice}>
+            {install.state === 'downloading'
+              ? tf(t, 'we.ffmpeg.downloading', { mb: String(Math.round(install.receivedBytes / (1024 * 1024))) })
+              : t('we.ffmpeg.installing')}
+          </p>
+        )}
+        {status?.available && status.supported && status.ffmpeg === undefined && (
+          <p className={css.hint}>{t('we.ffmpeg.installHint')}</p>
+        )}
       </div>
       {status?.available && status.supported && (
         <>
@@ -248,7 +309,7 @@ export function WeImport(props: WeImportProps): ReactNode {
                   {Object.entries(detail.properties).map(([name, schema]) => (
                     <div key={name} className={css.weRow}>
                       <span className={css.wePropName}>{wePropertyLabel(name, schema)}</span>
-                      {renderPropertyControl(name, schema, form[name], (value) => {
+                      {renderPropertyControl(name, schema, form[name] ?? '', (value) => {
                         setForm(previous => ({ ...previous, [name]: value }))
                       }, css)}
                     </div>

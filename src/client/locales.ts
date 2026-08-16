@@ -58,6 +58,11 @@ export const zh = {
   'we.failed': '导入失败',
   'we.busy': '有导入任务正在进行，请等待完成',
   'we.ffmpeg.missing': '未找到 ffmpeg：场景/网页壁纸需要录制。可在此指定 ffmpeg.exe 路径，或直接导入视频壁纸（无需 ffmpeg）。',
+  'we.ffmpeg.install': '下载录制组件（约 {size}）',
+  'we.ffmpeg.installHint': '首次录制场景/网页壁纸前需要 ffmpeg，来自官方 gyan.dev 构建；视频壁纸无需下载。',
+  'we.ffmpeg.downloading': '正在下载录制组件… {mb} MB',
+  'we.ffmpeg.installing': '正在解压安装…',
+  'we.ffmpeg.installed': '录制组件已就绪',
   'we.selectHint': '点击壁纸卡片查看属性与预设，然后开始导入',
 } satisfies Record<string, string>
 
@@ -122,5 +127,10 @@ export const en = {
   'we.failed': 'Import failed',
   'we.busy': 'Another import is running; please wait',
   'we.ffmpeg.missing': 'ffmpeg not found: scene/web wallpapers need recording. Specify the ffmpeg.exe path here, or import video wallpapers directly (no ffmpeg needed).',
+  'we.ffmpeg.install': 'Download recording component (~{size})',
+  'we.ffmpeg.installHint': 'Recording scene/web wallpapers needs ffmpeg, fetched from the official gyan.dev builds on first use; video wallpapers need no download.',
+  'we.ffmpeg.downloading': 'Downloading recording component… {mb} MB',
+  'we.ffmpeg.installing': 'Unpacking and installing…',
+  'we.ffmpeg.installed': 'Recording component ready',
   'we.selectHint': 'Click a wallpaper card to review properties and presets, then import',
 } satisfies Record<WallpaperKey, string>
