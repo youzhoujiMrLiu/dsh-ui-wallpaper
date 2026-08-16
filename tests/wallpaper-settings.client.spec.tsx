@@ -20,6 +20,15 @@ const VIDEO_UPLOAD: WallpaperUploadResult = { kind: 'video', url: '/dsh-wallpape
 function makeApi(overrides: Partial<WallpaperApi> = {}): WallpaperApi {
   return {
     upload: vi.fn(() => Promise.resolve(IMAGE_UPLOAD)),
+    we: {
+      status: vi.fn(() => Promise.resolve({ available: false, supported: false, minVersion: '2.8.0', workshopDirs: [] })),
+      list: vi.fn(() => Promise.resolve([])),
+      detail: vi.fn(() => Promise.reject(new Error('unused'))),
+      previewUrl: (id) => `/dsh-wallpaper/we/preview?workshopId=${id}`,
+      saveSettings: vi.fn(() => Promise.resolve({ available: false, supported: false, minVersion: '2.8.0', workshopDirs: [] })),
+      import: vi.fn(() => Promise.resolve('job')),
+      importStatus: vi.fn(() => Promise.reject(new Error('unused'))),
+    },
     ...overrides,
   }
 }

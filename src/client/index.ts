@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 // Type-only: activates the ctx.locale Context merge.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/client'
-import { uploadWallpaper, type WallpaperInjected } from './api.ts'
+import { uploadWallpaper, wallpaperWeApi, type WallpaperInjected } from './api.ts'
 import { createWallpaperStore } from './stores.ts'
 import { en, zh, type WallpaperKey } from './locales.ts'
 import { WallpaperLayer } from './WallpaperLayer.tsx'
@@ -28,7 +28,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export type { WallpaperInjected, WallpaperApi, WallpaperUploadResult } from './api.ts'
+export type { WallpaperInjected, WallpaperApi, WallpaperWeApi, WallpaperUploadResult } from './api.ts'
 export type { WallpaperSelection, WallpaperStoreState, WallpaperActions } from './stores.ts'
 export { createWallpaperStore, DEFAULT_WALLPAPER } from './stores.ts'
 export type { WallpaperKind, WallpaperMediaFormat, WallpaperMode, WallpaperRenderMode } from '../model/wallpaper.ts'
@@ -70,7 +70,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.theme.overrideTokens(SOURCE, TOKENS), 'ui-wallpaper: token overrides')
 
   const store = createWallpaperStore()
-  const injected = (): WallpaperInjected => ({ api: { upload: uploadWallpaper } })
+  const injected = (): WallpaperInjected => ({ api: { upload: uploadWallpaper, we: wallpaperWeApi } })
 
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay',

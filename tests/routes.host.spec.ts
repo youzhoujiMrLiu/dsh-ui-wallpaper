@@ -14,6 +14,13 @@ import Include from '@deepseek-ai/cordis-plugin-include'
 import HttpServer from '@deepseek-ai/dsh-host-webserver'
 import * as WallpaperPlugin from '../src/index.ts'
 import { createWallpaperRoutes } from '../src/host/routes.ts'
+import { createWallpaperMediaStore } from '../src/host/media.ts'
+import { WeEngine } from '../src/host/we.ts'
+
+/** A discovery-free engine for the direct route-handler probes. */
+function testEngine(root: string): WeEngine {
+  return new WeEngine({ mediaStore: createWallpaperMediaStore(root) })
+}
 
 let root: string | undefined
 let context: Context | undefined
@@ -148,7 +155,7 @@ describe('route handler trust fence', () => {
   }
 
   it('rejects requests without a Host header before route dispatch', async () => {
-    const routes = createWallpaperRoutes({ root: root ?? join(tmpdir(), 'unused'), maxBytes: 4, trustedHosts: [] })
+    const routes = createWallpaperRoutes({ root: root ?? join(tmpdir(), 'unused'), maxBytes: 4, trustedHosts: [], engine: testEngine(root ?? join(tmpdir(), 'unused')) })
     const missing = responseProbe()
     await routes.handle({ headers: {}, url: '/dsh-wallpaper/media', method: 'GET' } as never, missing.res as never)
     expect(missing.calls[1]?.body).toBe('{"error":"forbidden"}')
@@ -159,7 +166,7 @@ describe('route handler trust fence', () => {
   })
 
   it('handles undefined URLs, missing content types, and non-Error body failures', async () => {
-    const routes = createWallpaperRoutes({ root: join(tmpdir(), 'unused-wallpaper'), maxBytes: 4, trustedHosts: [] })
+    const routes = createWallpaperRoutes({ root: join(tmpdir(), 'unused-wallpaper'), maxBytes: 4, trustedHosts: [], engine: testEngine(join(tmpdir(), 'unused-wallpaper')) })
 
     const noUrl = responseProbe()
     await routes.handle({ headers: { host: 'localhost' }, method: 'GET' } as never, noUrl.res as never)

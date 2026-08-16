@@ -1,12 +1,16 @@
 /**
  * Host wallpaper API over the /dsh-wallpaper route: one raw-file upload that
  * stores the media under `$DSH_HOME/wallpaper` and returns the URL the store
- * persists. The picker derives a canonical MIME type before the fetch so the
- * host whitelist and the client accept surface stay one shared model.
+ * persists, plus the Wallpaper Engine import surface on the `/we` segment.
+ * The picker derives a canonical MIME type before the fetch so the host
+ * whitelist and the client accept surface stay one shared model.
  */
 import {
   wallpaperFormatByFileName, wallpaperFormatByMime, type WallpaperKind,
 } from '../model/wallpaper.ts'
+import type {
+  WeImportJob, WeImportOptions, WeStatus, WeWallpaperDetail, WeWallpaperInfo,
+} from '../model/we.ts'
 
 /** Host upload response: the durable URL plus the media kind. */
 export interface WallpaperUploadResult {
@@ -14,9 +18,28 @@ export interface WallpaperUploadResult {
   url: string
 }
 
+/** The Wallpaper Engine import surface injected into the settings page. */
+export interface WallpaperWeApi {
+  /** WE detection and version gate snapshot. */
+  status(): Promise<WeStatus>
+  /** Every installed WE wallpaper. */
+  list(): Promise<WeWallpaperInfo[]>
+  /** One wallpaper's property schema, current values, and presets. */
+  detail(workshopId: string): Promise<WeWallpaperDetail>
+  /** The preview image URL for the list thumbnails. */
+  previewUrl(workshopId: string): string
+  /** Persist the user's WE / ffmpeg path overrides; returns the new status. */
+  saveSettings(input: { wallpaperEnginePath?: string; ffmpegPath?: string }): Promise<WeStatus>
+  /** Start one background import; resolves with the job id. */
+  import(options: WeImportOptions): Promise<string>
+  /** Poll one import job. */
+  importStatus(jobId: string): Promise<WeImportJob>
+}
+
 /** The host API surface injected into the settings registration. */
 export interface WallpaperApi {
   upload(file: File): Promise<WallpaperUploadResult>
+  we: WallpaperWeApi
 }
 
 /** Registrant business face for the settings page. */
@@ -48,4 +71,42 @@ export async function uploadWallpaper(file: File): Promise<WallpaperUploadResult
     throw new Error('壁纸上传失败：服务端未返回有效的壁纸地址')
   }
   return { kind: body.kind, url: body.url }
+}
+
+/** The Wallpaper Engine import API; host errors surface as Error messages. */
+export const wallpaperWeApi: WallpaperWeApi = {
+  status: async () => requestJson<WeStatus>('/dsh-wallpaper/we/status'),
+  list: async () => {
+    const body = await requestJson<{ wallpapers: WeWallpaperInfo[] }>('/dsh-wallpaper/we/list')
+    return body.wallpapers
+  },
+  detail: async (workshopId) => requestJson<WeWallpaperDetail>(`/dsh-wallpaper/we/detail?workshopId=${encodeURIComponent(workshopId)}`),
+  previewUrl: (workshopId) => `/dsh-wallpaper/we/preview?workshopId=${encodeURIComponent(workshopId)}`,
+  saveSettings: async (input) => {
+    const body = await requestJson<{ status: WeStatus }>('/dsh-wallpaper/we/settings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return body.status
+  },
+  import: async (options) => {
+    const body = await requestJson<{ jobId: string }>('/dsh-wallpaper/we/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(options),
+    })
+    return body.jobId
+  },
+  importStatus: async (jobId) => requestJson<WeImportJob>(`/dsh-wallpaper/we/import?id=${encodeURIComponent(jobId)}`),
+}
+
+/** GET or POST one JSON endpoint, translating host errors into Error messages. */
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
+  const body = await response.json().catch(() => ({})) as Record<string, unknown> & { error?: string }
+  if (!response.ok) {
+    throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : `请求失败（${response.status}）`)
+  }
+  return body as T
 }

@@ -51,6 +51,20 @@ Under the hood the agent runs the ordinary git-install path: `prepare` builds `l
 
 Inside a deepseek-harness source checkout the same plugin lives at `packages/client/ui-wallpaper`; there, the client half additionally needs the web-app bundle dependency and a client-bundle rebuild, then a server restart and a page refresh.
 
+## Wallpaper Engine import
+
+The Settings page also imports installed Wallpaper Engine wallpapers in one click (Windows only). The import panel detects the Wallpaper Engine install through Steam (registry, `libraryfolders.vdf`, or the default location) and reads the workshop index (`workshopcache.json`), so no Steam integration is needed. Detection reports the WE version and requires **Wallpaper Engine 2.8.0 or newer** — older installs get a clear "update Wallpaper Engine" message instead of a broken import. If detection fails (non-default layout, other drives), the panel lets you point at the Wallpaper Engine folder or its `wallpaper32.exe` / `wallpaper64.exe` directly; the path is validated server-side with a specific error when it is missing or wrong.
+
+Imports are typed:
+
+- **Video wallpapers** copy the source file into the media store — instant, lossless, and they work even without ffmpeg.
+- **Scene and web wallpapers** open a dedicated "Wallpaper Pop-out" window through WE's own command line (`-control openWallpaper -playInWindow`), optionally apply one of your saved WE presets and any property overrides (for example turn the clock off so the recording does not bake a frozen time into the video), pin the window on top, record it with ffmpeg (`gdigrab`, H.264), and close it again — **your desktop wallpaper and its WE settings are never touched**. Property values and named presets are read from WE's `config.json` (`wproperties` / `wpresets`) and rendered as the same controls the wallpaper defines (booleans, sliders, combos, colors, text).
+- Application wallpapers are rejected with an explanation.
+
+Recording needs ffmpeg. The plugin resolves it from, in order: the user-specified path in the import panel, the **bundled `vendor/ffmpeg/ffmpeg.exe`**, `$PATH`, then common install locations — the panel states exactly which one is in use, so a machine with only Windows + Wallpaper Engine + this plugin is fully self-sufficient. The bundled build is [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)'s GPLv3 essentials build (license and build notes ship alongside under `vendor/ffmpeg/`); it is invoked as a separate process, not linked into the plugin. The WE and ffmpeg path overrides persist per machine in `$DSH_HOME/wallpaper/we-settings.json`.
+
+Known recording notes: recordings are silent (no audio track — music wallpapers import as muted video), the pop-out's physical size follows WE's DPI handling (the recording snaps to even dimensions automatically), and the pop-out window appears on screen for the duration of the recording.
+
 ## Model Experience
 
 None, as the plugin changes browser presentation only and registers no prompt, tool, schema, session event, or provider request.
@@ -62,6 +76,9 @@ None; this package neither assembles nor sends a provider request.
 ## Known Limitations and Deferred Work
 
 - **Upload bound** — the host route accepts at most `maxBytes` (default 64 MiB). Larger videos need a `maxBytes` override in the mounting patch layer's `config`.
+- **Wallpaper Engine import is Windows-only and needs WE 2.8.0+** — older WE versions report "update Wallpaper Engine" in the import panel; non-Windows hosts show "not installed".
+- **Silent recordings** — pop-out recordings carry no audio track; music wallpapers import as muted video.
+- **Application wallpapers** — WE's application type cannot be imported; the panel rejects it with an explanation.
 - **Tiled GIF speed** — tiled mode renders GIFs through a repeating background image without a frame-stepping path; the speed slider disables with a hint in that mode.
 - **Video tiling** — videos render with `object-fit`, so tile is not offered and an old tiled preference resolves to fill.
 - **Boot flash** — the shell boot page renders before plugin bundles load, so a plain background precedes the wallpaper on first paint.

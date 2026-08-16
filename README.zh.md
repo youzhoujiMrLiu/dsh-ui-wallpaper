@@ -51,6 +51,20 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 
 在 deepseek-harness 源码 checkout 内，同一插件位于 `packages/client/ui-wallpaper`；那里的客户端半边还需要 web-app bundle 依赖与客户端 bundle 重建，随后重启服务器并刷新页面。
 
+## Wallpaper Engine 一键导入
+
+设置页还可以一键导入本机已安装的 Wallpaper Engine 壁纸（仅 Windows）。导入面板通过 Steam 检测 Wallpaper Engine 安装（注册表、`libraryfolders.vdf` 或默认目录），并直接读取工坊索引（`workshopcache.json`），无需任何 Steam 集成。检测会报告 WE 版本，并要求 **Wallpaper Engine 2.8.0 或更高版本**——旧版本会得到明确的「请更新 Wallpaper Engine」提示，而不是一个坏掉的导入。若自动检测失败（非默认布局、其他盘符），面板允许直接指定 Wallpaper Engine 目录或它的 `wallpaper32.exe` / `wallpaper64.exe`；路径在服务端校验，缺失或错误时会给出具体原因。
+
+按类型分流导入：
+
+- **视频壁纸**直接复制源文件进入媒体存储——即时、无损，且不依赖 ffmpeg。
+- **场景与网页壁纸**通过 WE 自带的命令行（`-control openWallpaper -playInWindow`）弹出一个独立的「Wallpaper Pop-out」窗口，可选应用你保存过的 WE 预设与任意属性覆盖（例如关掉时钟，避免录屏把冻结的时间烙进视频），把窗口置顶后用 ffmpeg（`gdigrab`，H.264）录制，随后自动关闭——**你的桌面壁纸和它的 WE 设置全程不被改动**。属性值与命名预设读取自 WE 的 `config.json`（`wproperties` / `wpresets`），并按壁纸定义的控件渲染（布尔、滑条、下拉、颜色、文本）。
+- **应用类壁纸**会被拒绝并给出说明。
+
+录制需要 ffmpeg。插件按以下顺序解析：面板中用户指定的路径、**内置的 `vendor/ffmpeg/ffmpeg.exe`**、`$PATH`、常见安装目录——面板会明确显示实际使用的是哪一个，因此一台只有 Windows + Wallpaper Engine + 本插件的机器完全自给自足。内置版本为 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) 的 GPLv3 essentials 构建（许可证与构建说明随附于 `vendor/ffmpeg/`），它以独立进程调用，不与插件链接。WE 与 ffmpeg 的路径覆盖按机器持久化在 `$DSH_HOME/wallpaper/we-settings.json`。
+
+已知录制说明：录屏无声（无音轨——音乐类壁纸导入后为静音视频）；弹窗实际尺寸跟随 WE 的 DPI 处理（录制会自动取偶像素）；录制期间弹窗会在屏幕上显示一段时间。
+
 ## Model Experience
 
 无，因为插件只改变浏览器呈现，不注册任何 prompt、工具、schema、会话事件或 provider 请求。
@@ -62,6 +76,9 @@ DeepSeek Harness Web GUI 的壁纸插件，仿照 Wallpaper Engine：把任意�
 ## Known Limitations and Deferred Work
 
 - **上传上限** — Host 路由最多接受 `maxBytes`（默认 64 MiB）。更大的视频需要在挂载它的补丁层 `config` 中覆盖 `maxBytes`。
+- **WE 导入仅限 Windows 且要求 WE 2.8.0+** — 旧版本 WE 会在导入面板显示「请更新 Wallpaper Engine」；非 Windows 主机显示「未安装」。
+- **录屏无声** — 弹窗录制没有音轨，音乐类壁纸导入后为静音视频。
+- **应用类壁纸** — WE 的 application 类型无法导入，面板会拒绝并说明原因。
 - **平铺 GIF 变速** — 平铺模式使用重复背景图渲染 GIF，无法逐帧变速；该模式下速度滑块会禁用并给出提示。
 - **视频平铺** — 视频使用 `object-fit` 渲染，因此不提供平铺；旧偏好里的平铺会解析为填充。
 - **启动闪现** — 外壳启动页先于插件 bundle 加载渲染，首帧先是纯色背景，随后才出现壁纸。

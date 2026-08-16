@@ -1,7 +1,7 @@
 {
   "name": "dsh-ui-wallpaper",
-  "description": "Wallpaper plugin for the DeepSeek Harness web GUI: translucent app surfaces over a user-picked local image, GIF, or video background",
-  "version": "0.3.1",
+  "description": "Wallpaper plugin for the DeepSeek Harness web GUI: translucent app surfaces over a user-picked local image, GIF, or video background, plus one-click Wallpaper Engine imports",
+  "version": "0.4.0",
   "publishConfig": {
     "access": "public"
   },
@@ -101,6 +101,9 @@
     "lib/invariant.js",
     "lib/invariant.d.ts",
     "lib/client.js",
+    "vendor/ffmpeg/ffmpeg.exe",
+    "vendor/ffmpeg/LICENSE.gpl3.txt",
+    "vendor/ffmpeg/README.ffmpeg.txt",
     "cordis.patch.yml"
   ]
 }

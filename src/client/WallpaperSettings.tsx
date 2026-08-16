@@ -21,6 +21,7 @@ import {
 import type { WallpaperInjected } from './api.ts'
 import type { createWallpaperStore } from './stores.ts'
 import { WallpaperSurface } from './WallpaperSurface.tsx'
+import { WeImport } from './WeImport.tsx'
 import css from './WallpaperSettings.module.css'
 
 export type WallpaperSettingsProps =
@@ -195,6 +196,18 @@ export function WallpaperSettings(props: WallpaperSettingsProps): ReactNode {
       </div>
       {uploadError !== undefined && <p className={css.error}>{uploadError}</p>}
       {notice !== undefined && <p className={css.notice}>{notice}</p>}
+      <details className={css.weDetails}>
+        <summary className={css.weSummary}>{t('we.title')}</summary>
+        <WeImport
+          api={api}
+          t={t}
+          onImported={(imported) => {
+            actions.selectWallpaper(imported)
+            if (imported.kind === 'video' && mode === 'tile') actions.setMode('cover')
+            setNotice(t('we.done'))
+          }}
+        />
+      </details>
       <input
         ref={fileInput}
         className={css.hiddenInput}
