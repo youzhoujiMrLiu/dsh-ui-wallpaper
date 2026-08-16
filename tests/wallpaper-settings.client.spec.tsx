@@ -178,6 +178,51 @@ describe('WallpaperSettings', () => {
     fireEvent.click(screen.getByText('重置亮度'))
     expect(spy).toHaveBeenCalledWith(1)
   })
+
+  it('renders the speed slider at the stored multiplier with a live label readout', () => {
+    mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover', speed: 1.5 })
+    const slider = screen.getByLabelText('播放速度') as HTMLInputElement
+    expect(slider.type).toBe('range')
+    expect(slider.value).toBe('1.5')
+    expect(slider.min).toBe('0.25')
+    expect(slider.max).toBe('4')
+    expect(slider.step).toBe('0.25')
+    expect(screen.getByText('1.5×')).toBeDefined()
+    expect((screen.getByText('重置速度') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('normalizes a missing legacy speed to the native slider position', () => {
+    mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' } })
+    expect((screen.getByLabelText('播放速度') as HTMLInputElement).value).toBe('1')
+    expect(screen.getByText('1×')).toBeDefined()
+    expect((screen.getByText('重置速度') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('writes speed slider changes through the store action', () => {
+    const { actions } = mount()
+    const spy = vi.spyOn(actions, 'setSpeed')
+    fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '2' } })
+    expect(spy).toHaveBeenCalledWith(2)
+  })
+
+  it('resets the speed to native through the store action', () => {
+    const { actions } = mount(makeApi(), { speed: 2 })
+    const spy = vi.spyOn(actions, 'setSpeed')
+    fireEvent.click(screen.getByText('重置速度'))
+    expect(spy).toHaveBeenCalledWith(1)
+  })
+
+  it('disables the speed slider for tiled images and explains the fallback', () => {
+    mount(makeApi(), { selection: { kind: 'image', src: '/gif.gif', name: 'gif.gif' }, mode: 'tile' })
+    const slider = screen.getByLabelText('播放速度') as HTMLInputElement
+    expect(slider.disabled).toBe(true)
+    expect(slider.title).toBe('平铺模式下不支持变速播放')
+  })
+
+  it('keeps the speed slider enabled for videos in tile mode', () => {
+    mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'tile' })
+    expect((screen.getByLabelText('播放速度') as HTMLInputElement).disabled).toBe(false)
+  })
 })
 
 describe('uploadWallpaper', () => {

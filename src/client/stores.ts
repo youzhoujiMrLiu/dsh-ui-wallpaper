@@ -1,13 +1,15 @@
 /**
  * Wallpaper preference store shared by the frame layer and settings
- * registrations: the selected media URL plus the layout mode. The plugin
+ * registrations: the selected media URL, layout mode, brightness, and
+ * playback speed. The plugin
  * creates one handle at apply time so both entries share the framework-cached
  * instance; persistence is localStorage via the framework store engine, while
  * the media bytes live under `$DSH_HOME/wallpaper` through the host route.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-runtime/client'
 import {
-  WALLPAPER_BRIGHTNESS_DEFAULT, wallpaperBrightness, type WallpaperKind, type WallpaperMode,
+  WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_SPEED_DEFAULT, wallpaperBrightness,
+  wallpaperPlaybackSpeed, type WallpaperKind, type WallpaperMode,
 } from '../model/wallpaper.ts'
 
 /** One selected wallpaper: host-served URL plus the local filename for display. */
@@ -27,6 +29,11 @@ export interface WallpaperStoreState {
    * shipped lack the field; every read normalizes through the model helpers.
    */
   brightness?: number
+  /**
+   * Playback-speed multiplier for animated media (1 = native speed).
+   * Optional for the same legacy-preference reason as brightness.
+   */
+  speed?: number
 }
 
 /** The shipped wallpaper, also restored by the settings reset action. */
@@ -41,6 +48,7 @@ export type WallpaperActions = {
   selectWallpaper: (draft: WallpaperStoreState, selection: WallpaperSelection) => void
   setMode: (draft: WallpaperStoreState, mode: WallpaperMode) => void
   setBrightness: (draft: WallpaperStoreState, brightness: number) => void
+  setSpeed: (draft: WallpaperStoreState, speed: number) => void
   disableWallpaper: (draft: WallpaperStoreState) => void
   restoreDefault: (draft: WallpaperStoreState) => void
 }
@@ -55,17 +63,20 @@ export function createWallpaperStore(): EngineStoreHandle<WallpaperStoreState, W
       selection: DEFAULT_WALLPAPER,
       mode: 'cover',
       brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
+      speed: WALLPAPER_SPEED_DEFAULT,
     }),
     persist: 'dsh.wallpaper',
     actions: {
       selectWallpaper: (draft, selection) => { draft.selection = selection },
       setMode: (draft, mode) => { draft.mode = mode },
       setBrightness: (draft, brightness) => { draft.brightness = wallpaperBrightness(brightness) },
+      setSpeed: (draft, speed) => { draft.speed = wallpaperPlaybackSpeed(speed) },
       disableWallpaper: (draft) => { draft.selection = null },
       restoreDefault: (draft) => {
         draft.selection = DEFAULT_WALLPAPER
         draft.mode = 'cover'
         draft.brightness = WALLPAPER_BRIGHTNESS_DEFAULT
+        draft.speed = WALLPAPER_SPEED_DEFAULT
       },
     },
   })

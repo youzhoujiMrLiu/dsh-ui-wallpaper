@@ -4,7 +4,8 @@
  * the settings page previews it inside a fixed-height box.
  */
 import type { ReactNode } from 'react'
-import { wallpaperBrightnessFilter, wallpaperRenderMode } from '../model/wallpaper.ts'
+import { wallpaperBrightnessFilter, wallpaperPlaybackSpeed, wallpaperRenderMode } from '../model/wallpaper.ts'
+import { GifSurface } from './GifSurface.tsx'
 import type { WallpaperSelection } from './stores.ts'
 import type { WallpaperMode } from '../model/wallpaper.ts'
 import css from './WallpaperSurface.module.css'
@@ -14,15 +15,18 @@ export interface WallpaperSurfaceProps {
   mode: WallpaperMode
   /** Brightness multiplier (1 = 100%); legacy states read undefined and render neutral. */
   brightness: number | undefined
+  /** Playback-speed multiplier for animated media (1 = native speed). */
+  speed: number | undefined
 }
 
 /**
  * Render one wallpaper selection at 100% × 100% of its positioned container.
- * @param props - the selected media, layout mode, and brightness multiplier.
+ * @param props - the selected media, layout mode, brightness, and speed.
  * @returns the media surface.
  */
 export function WallpaperSurface(props: WallpaperSurfaceProps): ReactNode {
-  const { selection, mode, brightness } = props
+  const { selection, mode, brightness, speed } = props
+  const speedValue = wallpaperPlaybackSpeed(speed)
   const renderMode = wallpaperRenderMode(mode, selection.kind)
   // One filter on the surface element covers every presentation — tiled
   // backgrounds, still images, GIFs, and videos alike.
@@ -39,6 +43,7 @@ export function WallpaperSurface(props: WallpaperSurfaceProps): ReactNode {
   const media = selection.kind === 'video'
     ? (
       <video
+        ref={(node) => { if (node !== null) node.playbackRate = speedValue }}
         className={css.media}
         src={selection.src}
         autoPlay
@@ -48,6 +53,6 @@ export function WallpaperSurface(props: WallpaperSurfaceProps): ReactNode {
         style={{ objectFit }}
       />
     )
-    : <img className={css.media} src={selection.src} alt="" draggable={false} style={{ objectFit }} />
+    : <GifSurface src={selection.src} speed={speed} objectFit={objectFit} />
   return <div className={css.surface} style={{ filter }}>{media}</div>
 }

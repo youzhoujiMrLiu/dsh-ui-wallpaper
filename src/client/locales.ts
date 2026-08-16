@@ -19,6 +19,9 @@ export const zh = {
   'mode.videoHint': '视频不支持平铺，会以填充方式显示',
   'brightness.label': '亮度',
   'brightness.reset': '重置亮度',
+  'speed.label': '播放速度',
+  'speed.reset': '重置速度',
+  'speed.tileHint': '平铺模式下不支持变速播放',
 } satisfies Record<string, string>
 
 /** The wallpaper namespace key union. */
@@ -43,4 +46,7 @@ export const en = {
   'mode.videoHint': 'Video cannot tile; fill is used instead',
   'brightness.label': 'Brightness',
   'brightness.reset': 'Reset brightness',
+  'speed.label': 'Playback speed',
+  'speed.reset': 'Reset speed',
+  'speed.tileHint': 'Tiled mode does not support speed control',
 } satisfies Record<WallpaperKey, string>

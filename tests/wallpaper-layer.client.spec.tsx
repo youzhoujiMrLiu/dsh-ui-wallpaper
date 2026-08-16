@@ -73,6 +73,24 @@ describe('WallpaperLayer', () => {
     }
   })
 
+  it('sets the video playback rate from the store speed', () => {
+    mount({ selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover', speed: 1.5 })
+    const video = document.querySelector('[data-wallpaper-layer] video') as HTMLVideoElement
+    expect(video.playbackRate).toBe(1.5)
+  })
+
+  it('plays videos at native rate for legacy states without a speed value', () => {
+    mount({ selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'cover' })
+    const video = document.querySelector('[data-wallpaper-layer] video') as HTMLVideoElement
+    expect(video.playbackRate).toBe(1)
+  })
+
+  it('keeps the native image element when a non-native speed cannot fetch the media', () => {
+    mount({ selection: { kind: 'image', src: '/gif.gif', name: 'gif.gif' }, mode: 'cover', speed: 2 })
+    const image = document.querySelector('[data-wallpaper-layer] img')
+    expect(image?.getAttribute('src')).toBe('/gif.gif')
+  })
+
   it('maps stretch to fill for scaled media', () => {
     mount({ selection: { kind: 'image', src: '/stretch.jpg', name: 'stretch.jpg' }, mode: 'stretch' })
     const image = document.querySelector('[data-wallpaper-layer] img') as HTMLElement

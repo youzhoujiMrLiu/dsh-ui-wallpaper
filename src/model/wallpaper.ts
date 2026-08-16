@@ -122,3 +122,36 @@ export function wallpaperBrightnessFilter(value: number | undefined): string {
 export function wallpaperBrightnessPercent(value: number | undefined): number {
   return Math.round(wallpaperBrightness(value) * 100)
 }
+
+/** Playback-speed slider floor: 0.25× (quarter speed). */
+export const WALLPAPER_SPEED_MIN = 0.25
+
+/** Playback-speed slider ceiling: 4×. */
+export const WALLPAPER_SPEED_MAX = 4
+
+/** Playback-speed slider step (quarter-speed ticks). */
+export const WALLPAPER_SPEED_STEP = 0.25
+
+/** Neutral playback speed (1×); also the fallback for pre-speed preferences. */
+export const WALLPAPER_SPEED_DEFAULT = 1
+
+/**
+ * Normalize a playback-speed multiplier into the slider bounds. undefined and
+ * NaN collapse to neutral: preferences persisted before the speed feature
+ * shipped have no such field, and those states must play at native speed.
+ * @param value - raw multiplier; undefined for legacy states.
+ * @returns the clamped multiplier, neutral when the value is unusable.
+ */
+export function wallpaperPlaybackSpeed(value: number | undefined): number {
+  if (value === undefined || Number.isNaN(value)) return WALLPAPER_SPEED_DEFAULT
+  return Math.min(WALLPAPER_SPEED_MAX, Math.max(WALLPAPER_SPEED_MIN, value))
+}
+
+/**
+ * Human-facing multiplier label for the speed slider readout.
+ * @param value - raw multiplier; normalized by {@link wallpaperPlaybackSpeed}.
+ * @returns the rounded label (e.g. `1.5×`).
+ */
+export function wallpaperPlaybackSpeedLabel(value: number | undefined): string {
+  return `${Math.round(wallpaperPlaybackSpeed(value) * 100) / 100}×`
+}

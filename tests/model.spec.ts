@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest'
 import {
   WALLPAPER_ACCEPT, WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX,
   WALLPAPER_BRIGHTNESS_MIN, WALLPAPER_FORMATS, WALLPAPER_MODES,
+  WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN,
   wallpaperBrightness, wallpaperBrightnessFilter, wallpaperBrightnessPercent,
-  wallpaperFormatByFileName, wallpaperFormatByMime, wallpaperRenderMode,
+  wallpaperFormatByFileName, wallpaperFormatByMime, wallpaperPlaybackSpeed,
+  wallpaperPlaybackSpeedLabel, wallpaperRenderMode,
 } from '../src/model/wallpaper.ts'
 
 describe('wallpaper media formats', () => {
@@ -91,5 +93,38 @@ describe('wallpaper brightness', () => {
     expect(wallpaperBrightnessPercent(1)).toBe(100)
     expect(wallpaperBrightnessPercent(2)).toBe(200)
     expect(wallpaperBrightnessPercent(undefined)).toBe(100)
+  })
+})
+
+describe('wallpaper playback speed', () => {
+  it('keeps the speed bounds around the neutral multiplier', () => {
+    expect(WALLPAPER_SPEED_MIN).toBeLessThan(WALLPAPER_SPEED_DEFAULT)
+    expect(WALLPAPER_SPEED_DEFAULT).toBeLessThan(WALLPAPER_SPEED_MAX)
+  })
+
+  it('collapses undefined and NaN multipliers to native speed', () => {
+    expect(wallpaperPlaybackSpeed(undefined)).toBe(1)
+    expect(wallpaperPlaybackSpeed(Number.NaN)).toBe(1)
+  })
+
+  it('clamps out-of-range multipliers into the slider bounds', () => {
+    expect(wallpaperPlaybackSpeed(0)).toBe(WALLPAPER_SPEED_MIN)
+    expect(wallpaperPlaybackSpeed(-2)).toBe(WALLPAPER_SPEED_MIN)
+    expect(wallpaperPlaybackSpeed(0.2)).toBe(WALLPAPER_SPEED_MIN)
+    expect(wallpaperPlaybackSpeed(10)).toBe(WALLPAPER_SPEED_MAX)
+  })
+
+  it('passes in-range multipliers through', () => {
+    expect(wallpaperPlaybackSpeed(0.5)).toBe(0.5)
+    expect(wallpaperPlaybackSpeed(1.25)).toBe(1.25)
+    expect(wallpaperPlaybackSpeed(4)).toBe(4)
+  })
+
+  it('derives the multiplier label from the normalized value', () => {
+    expect(wallpaperPlaybackSpeedLabel(0.25)).toBe('0.25×')
+    expect(wallpaperPlaybackSpeedLabel(1)).toBe('1×')
+    expect(wallpaperPlaybackSpeedLabel(1.5)).toBe('1.5×')
+    expect(wallpaperPlaybackSpeedLabel(4)).toBe('4×')
+    expect(wallpaperPlaybackSpeedLabel(undefined)).toBe('1×')
   })
 })

@@ -85,14 +85,19 @@
   flex: 1;
 }
 
-.brightnessSlider {
+.slider {
   flex: 1;
   min-width: 120px;
   max-width: 320px;
   accent-color: var(--dsw-static-deepseek-500);
 }
 
-.brightnessValue {
+.slider:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sliderValue {
   color: var(--dsw-alias-label-secondary);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

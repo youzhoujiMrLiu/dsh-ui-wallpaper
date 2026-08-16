@@ -8,7 +8,10 @@
 // backing never leaks state between tests.
 
 import { describe, expect, it } from 'vitest'
-import { WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX, WALLPAPER_BRIGHTNESS_MIN } from '../src/model/wallpaper.ts'
+import {
+  WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX, WALLPAPER_BRIGHTNESS_MIN,
+  WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN,
+} from '../src/model/wallpaper.ts'
 import { createWallpaperStore, DEFAULT_WALLPAPER, type WallpaperSelection, type WallpaperStoreState } from '../src/client/stores.ts'
 
 let seq = 0
@@ -18,11 +21,12 @@ function instance() {
 }
 
 describe('wallpaper store', () => {
-  it('initializes with the default wallpaper, cover mode, and neutral brightness', () => {
+  it('initializes with the default wallpaper, cover mode, and neutral brightness and speed', () => {
     expect(instance().getSnapshot()).toEqual({
       selection: DEFAULT_WALLPAPER,
       mode: 'cover',
       brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
+      speed: WALLPAPER_SPEED_DEFAULT,
     })
   })
 
@@ -48,23 +52,40 @@ describe('wallpaper store', () => {
     expect(store.getSnapshot().brightness).toBe(WALLPAPER_BRIGHTNESS_DEFAULT)
   })
 
-  it('restores the default wallpaper and the neutral brightness together', () => {
+  it('clamps speed writes into the slider bounds and collapses NaN to native', () => {
+    const store = instance()
+    store.actions.setSpeed(1.5)
+    expect(store.getSnapshot().speed).toBe(1.5)
+    store.actions.setSpeed(10)
+    expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_MAX)
+    store.actions.setSpeed(0)
+    expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_MIN)
+    store.actions.setSpeed(Number.NaN)
+    expect(store.getSnapshot().speed).toBe(WALLPAPER_SPEED_DEFAULT)
+  })
+
+  it('restores the default wallpaper with neutral brightness and speed together', () => {
     const store = instance()
     store.actions.setBrightness(0.3)
+    store.actions.setSpeed(2)
     store.actions.restoreDefault()
     expect(store.getSnapshot()).toEqual({
       selection: DEFAULT_WALLPAPER,
       mode: 'cover',
       brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
+      speed: WALLPAPER_SPEED_DEFAULT,
     })
   })
 
-  it('reads a legacy persisted state without brightness as undefined until the next write', () => {
+  it('reads a legacy persisted state without brightness or speed as undefined until the next write', () => {
     const store = instance()
     const legacy = { selection: DEFAULT_WALLPAPER, mode: 'cover' } satisfies WallpaperStoreState
     store.store.set(legacy)
     expect(store.getSnapshot().brightness).toBeUndefined()
+    expect(store.getSnapshot().speed).toBeUndefined()
     store.actions.setBrightness(0.8)
+    store.actions.setSpeed(1.5)
     expect(store.getSnapshot().brightness).toBe(0.8)
+    expect(store.getSnapshot().speed).toBe(1.5)
   })
 })
