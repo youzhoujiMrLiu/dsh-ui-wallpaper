@@ -10,6 +10,7 @@ import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
 import { uploadWallpaper, type WallpaperApi, type WallpaperUploadResult } from '../src/client/api.ts'
 import { WallpaperSettings, type WallpaperSettingsProps } from '../src/client/WallpaperSettings.tsx'
 import { createWallpaperStore, type WallpaperStoreState } from '../src/client/stores.ts'
+import type { WeWallpaperDetail } from '../src/model/we.ts'
 import { zh } from '../src/client/locales.ts'
 
 const t = ((key: string) => (zh as Record<string, string>)[key] ?? key) as WallpaperSettingsProps['t']
@@ -303,6 +304,44 @@ describe('WallpaperSettings', () => {
     mount(makeApi(), { selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'clip.mp4' }, mode: 'tile' })
     expect((screen.getByLabelText('播放速度') as HTMLInputElement).disabled).toBe(false)
   })
+
+    it('labels the WE engine scheme-color property with the dictionary translation', async () => {
+      const base = makeApi()
+      const api: WallpaperApi = {
+        ...base,
+        we: {
+          ...base.we,
+          status: vi.fn(() => Promise.resolve({
+            available: true, supported: true, version: '2.8.42', minVersion: '2.8.0',
+            workshopDirs: [], ffmpeg: 'C:\\ffmpeg\\ffmpeg.exe',
+          })),
+          list: vi.fn(() => Promise.resolve([{
+            workshopId: '1', title: 'A Scene', type: 'scene',
+            file: 'D:/scene.pkg', project: 'D:/project.json', preview: '',
+            tags: '', fileSizeBytes: 0, local: false,
+          }])),
+          detail: vi.fn(() => Promise.resolve({
+            wallpaper: {
+              workshopId: '1', title: 'A Scene', type: 'scene',
+              file: 'D:/scene.pkg', project: 'D:/project.json', preview: '',
+              tags: '', fileSizeBytes: 0, local: false,
+            },
+            properties: {
+              schemecolor: { type: 'color', text: 'ui_browse_properties_scheme_color', value: '0.5 0.5 0.5' },
+            },
+            current: { schemecolor: '0.5 0.5 0.5' },
+            presets: [],
+          } satisfies WeWallpaperDetail)),
+        },
+      }
+      mount(api)
+      fireEvent.click(await screen.findByText('A Scene'))
+      // The engine key renders its translated label, not the raw name.
+      expect(await screen.findByText('主题配色')).toBeDefined()
+      expect(screen.queryByText('schemecolor')).toBeNull()
+      // The picker still carries the WE-read value as its default.
+      expect((screen.getByLabelText('schemecolor') as HTMLInputElement).value).toBe('#808080')
+    })
 })
 
 describe('uploadWallpaper', () => {

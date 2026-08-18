@@ -36,6 +36,33 @@ function tf(t: (key: WallpaperKey) => string, key: WallpaperKey, vars?: Record<s
 /** Scalar values the property form and overrides understand. */
 type Scalar = string | number | boolean
 
+/**
+ * Engine-key property names (WE's own `ui_*` rows) with a user-facing label
+ * in the dictionaries. WE's UI translates these through its locale files;
+ * the panel mirrors that for the one engine key real wallpapers ship.
+ */
+const ENGINE_PROPERTY_LABELS: Partial<Record<string, WallpaperKey>> = {
+  schemecolor: 'we.prop.schemecolor',
+}
+
+/**
+ * User-facing label for one property row: the author's text, or the
+ * dictionary translation for known engine keys; anything else falls back to
+ * the raw property name (the pure model helper's engine-key behavior).
+ */
+function propertyRowLabel(
+  name: string,
+  schema: WePropertySchema,
+  t: (key: WallpaperKey) => string,
+): string {
+  const label = wePropertyLabel(name, schema)
+  if (label === name) {
+    const key = ENGINE_PROPERTY_LABELS[name]
+    if (key !== undefined) return t(key)
+  }
+  return label
+}
+
 /** Render the Wallpaper Engine import panel. */
 export function WeImport(props: WeImportProps): ReactNode {
   const { api, t, onImported } = props
@@ -352,7 +379,7 @@ export function WeImport(props: WeImportProps): ReactNode {
                   <span className={css.controlsLabel}>{t('we.props.label')}</span>
                   {Object.entries(detail.properties).map(([name, schema]) => (
                     <div key={name} className={css.weRow}>
-                      <span className={css.wePropName}>{wePropertyLabel(name, schema)}</span>
+                      <span className={css.wePropName}>{propertyRowLabel(name, schema, t)}</span>
                       {renderPropertyControl(name, schema, form[name] ?? '', (value) => {
                         setForm(previous => ({ ...previous, [name]: value }))
                       }, css)}
