@@ -7,7 +7,8 @@ import {
   compareWeVersions, encodeWePropertyOverrides, mergeWeCurrent, normalizeWePath,
   normalizeWeType, parseLibraryFolders, parseProjectProperties,
   parseWeUserState, parseWorkshopCache, validateWeImportOptions,
-  wePropertyLabel, weVersionSupported, WeImportValidationError, WE_MIN_VERSION,
+  weColorFromHex, weColorToHex, wePropertyLabel, weVersionSupported,
+  WeImportValidationError, WE_MIN_VERSION,
 } from '../src/model/we.ts'
 
 describe('normalizeWeType', () => {
@@ -215,5 +216,34 @@ describe('parseLibraryFolders', () => {
 
   it('falls back to the given root when nothing matches', () => {
     expect(parseLibraryFolders('no paths here', 'C:\\Steam')).toEqual(['C:\\Steam'])
+  })
+})
+
+describe('weColorToHex / weColorFromHex', () => {
+  it('converts WE "R G B" floats into picker hex, clamping and ignoring extras', () => {
+    expect(weColorToHex('0.5 0.5 0.5')).toBe('#808080')
+    expect(weColorToHex('1 0 0')).toBe('#ff0000')
+    expect(weColorToHex('0 0 0')).toBe('#000000')
+    expect(weColorToHex(' 0.2  0.4  0.6 ')).toBe('#336699')
+    expect(weColorToHex('0 0 0 0')).toBe('#000000')
+    expect(weColorToHex('-1 0.5 2')).toBe('#0080ff')
+  })
+
+  it('returns undefined for values that are not three usable numbers', () => {
+    expect(weColorToHex('')).toBeUndefined()
+    expect(weColorToHex('red')).toBeUndefined()
+    expect(weColorToHex('0.5 0.5')).toBeUndefined()
+    expect(weColorToHex(123)).toBeUndefined()
+    expect(weColorToHex(undefined)).toBeUndefined()
+  })
+
+  it('converts picker hex back into WE floats and round-trips exactly', () => {
+    expect(weColorFromHex('#ff0000')).toBe('1 0 0')
+    expect(weColorFromHex('#000000')).toBe('0 0 0')
+    // Float channels use JS shortest round-trip precision; compare the
+    // component math directly rather than a brittle string literal.
+    expect(weColorFromHex('3f6fa0')).toBe([63, 111, 160].map(channel => String(channel / 255)).join(' '))
+    expect(weColorToHex(weColorFromHex('#3f6fa0'))).toBe('#3f6fa0')
+    expect(weColorFromHex('garbage')).toBe('0 0 0')
   })
 })

@@ -11,7 +11,8 @@ import type { WallpaperApi } from './api.ts'
 import type { WallpaperKey } from './locales.ts'
 import type { WallpaperSelection } from './stores.ts'
 import {
-  FFMPEG_DOWNLOAD_SIZE_LABEL, wePropertyLabel, WE_IMPORT_BOUNDS,
+  FFMPEG_DOWNLOAD_SIZE_LABEL, weColorFromHex, weColorToHex, wePropertyLabel,
+  WE_IMPORT_BOUNDS,
   type FfmpegInstallState, type WeImportJob, type WePropertySchema,
   type WeStatus, type WeWallpaperDetail, type WeWallpaperInfo,
 } from '../model/we.ts'
@@ -184,8 +185,14 @@ export function WeImport(props: WeImportProps): ReactNode {
     if (detail === undefined || job !== undefined) return
     const differences: Record<string, unknown> = {}
     for (const [name, value] of Object.entries(form)) {
+      const schema = detail.properties[name]
       const current = detail.current[name]
-      if (String(current) !== String(value)) differences[name] = value
+      // Color pickers rewrite the WE value into a canonical float string, so
+      // color properties compare by value (via hex) rather than by string.
+      const changed = schema?.type === 'color'
+        ? weColorToHex(current) !== weColorToHex(value)
+        : String(current) !== String(value)
+      if (changed) differences[name] = value
     }
     const options = {
       workshopId: detail.wallpaper.workshopId,
@@ -424,6 +431,18 @@ function renderPropertyControl(
         >
           {(schema.options ?? []).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
+      )
+    case 'color':
+      // WE stores colors as "R G B" floats in 0–1; the browser picker speaks
+      // hex, so convert both ways and keep the WE string in the form state.
+      return (
+        <input
+          className={cssMap.weColorInput}
+          type="color"
+          value={weColorToHex(value) ?? '#000000'}
+          aria-label={name}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(weColorFromHex(event.currentTarget.value))}
+        />
       )
     default:
       return (

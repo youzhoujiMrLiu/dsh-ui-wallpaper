@@ -342,6 +342,36 @@ export function mergeWeCurrent(
   return out
 }
 
+/**
+ * Convert a WE color property value into the `#rrggbb` hex a browser color
+ * picker consumes. WE stores colors as `"R G B"` strings with each component
+ * in 0–1 (e.g. `"0.5 0.5 0.5"`); components outside that range clamp and any
+ * extra components (alpha) are ignored. Returns undefined when the value has
+ * no three usable numbers.
+ * @param value - raw property value from project.json / config.json.
+ * @returns the six-digit hex color, or undefined when unparseable.
+ */
+export function weColorToHex(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const parts = value.trim().split(/\s+/).map(component => Number(component))
+  if (parts.length < 3 || parts.slice(0, 3).some(component => !Number.isFinite(component))) return undefined
+  return `#${parts.slice(0, 3).map(component => Math.round(Math.min(1, Math.max(0, component)) * 255).toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * Convert a `#rrggbb` picker value back into WE's `"R G B"` string format
+ * (each component a float in 0–1 at full precision, so the hex round trip is
+ * exact). Unusable input collapses to black, mirroring the picker fallback.
+ * @param hex - the picker value.
+ * @returns the WE-format color string.
+ */
+export function weColorFromHex(hex: string): string {
+  const match = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim())
+  if (match === null) return '0 0 0'
+  const channels = [match[1], match[2], match[3]].map(pair => Number.parseInt(pair!, 16) / 255)
+  return channels.join(' ')
+}
+
 /** Encode one property override set for the `applyProperties -properties` CLI. */
 export function encodeWePropertyOverrides(properties: Record<string, unknown>): string {
   const parts: string[] = []
