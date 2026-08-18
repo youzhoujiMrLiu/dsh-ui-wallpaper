@@ -43,6 +43,46 @@ export const DEFAULT_WALLPAPER: WallpaperSelection = {
   name: 'eva.jpg',
 }
 
+/** The localStorage key the preference store persists under. */
+export const WALLPAPER_STORE_KEY = 'dsh.wallpaper'
+
+/**
+ * The pre-prefix key builds before the rename to {@link WALLPAPER_STORE_KEY}
+ * persisted under. States written by those builds rehydrate nothing after the
+ * rename, silently resetting the wallpaper to the default — adopt them once.
+ */
+const LEGACY_WALLPAPER_STORE_KEY = 'wallpaper'
+
+/**
+ * One-time adoption of a state persisted under the legacy key. Runs inside
+ * the store `init`, i.e. before the engine rehydrates the current key, so an
+ * adopted legacy state is exactly what the page renders on the first load
+ * after the rename. The current key wins when both exist; the legacy key is
+ * dropped either way so the migration never repeats.
+ */
+function migrateLegacyStoreKey(): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const current = localStorage.getItem(WALLPAPER_STORE_KEY)
+    const legacy = localStorage.getItem(LEGACY_WALLPAPER_STORE_KEY)
+    if (legacy !== null) {
+      if (current === null) {
+        let adopt = false
+        try {
+          const parsed = JSON.parse(legacy) as unknown
+          adopt = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        } catch {
+          // A corrupt legacy record is garbage: drop it without adopting.
+        }
+        if (adopt) localStorage.setItem(WALLPAPER_STORE_KEY, legacy)
+      }
+      localStorage.removeItem(LEGACY_WALLPAPER_STORE_KEY)
+    }
+  } catch {
+    // Storage failures (private mode, quota) only skip the migration.
+  }
+}
+
 /** Declared write surface (the complete mutation API for components). */
 export type WallpaperActions = {
   selectWallpaper: (draft: WallpaperStoreState, selection: WallpaperSelection) => void
@@ -59,13 +99,18 @@ export type WallpaperActions = {
  */
 export function createWallpaperStore(): EngineStoreHandle<WallpaperStoreState, WallpaperActions> {
   return defineStore({
-    init: (): WallpaperStoreState => ({
-      selection: DEFAULT_WALLPAPER,
-      mode: 'cover',
-      brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
-      speed: WALLPAPER_SPEED_DEFAULT,
-    }),
-    persist: 'dsh.wallpaper',
+    init: (): WallpaperStoreState => {
+      // Runs before the engine rehydrates WALLPAPER_STORE_KEY below, so a
+      // state persisted under the legacy key is picked up on this very load.
+      migrateLegacyStoreKey()
+      return {
+        selection: DEFAULT_WALLPAPER,
+        mode: 'cover',
+        brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
+        speed: WALLPAPER_SPEED_DEFAULT,
+      }
+    },
+    persist: WALLPAPER_STORE_KEY,
     actions: {
       selectWallpaper: (draft, selection) => { draft.selection = selection },
       setMode: (draft, mode) => { draft.mode = mode },

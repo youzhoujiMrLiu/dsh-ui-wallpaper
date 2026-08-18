@@ -7,12 +7,15 @@
 // every instance gets a unique scope key so the localStorage persistence
 // backing never leaks state between tests.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   WALLPAPER_BRIGHTNESS_DEFAULT, WALLPAPER_BRIGHTNESS_MAX, WALLPAPER_BRIGHTNESS_MIN,
   WALLPAPER_SPEED_DEFAULT, WALLPAPER_SPEED_MAX, WALLPAPER_SPEED_MIN,
 } from '../src/model/wallpaper.ts'
-import { createWallpaperStore, DEFAULT_WALLPAPER, type WallpaperSelection, type WallpaperStoreState } from '../src/client/stores.ts'
+import {
+  createWallpaperStore, DEFAULT_WALLPAPER, WALLPAPER_STORE_KEY,
+  type WallpaperSelection, type WallpaperStoreState,
+} from '../src/client/stores.ts'
 
 let seq = 0
 
@@ -89,5 +92,59 @@ describe('wallpaper store', () => {
     store.actions.setSpeed(1.5)
     expect(store.getSnapshot().brightness).toBe(0.8)
     expect(store.getSnapshot().speed).toBe(1.5)
+  })
+})
+
+describe('legacy persist-key migration', () => {
+  const LEGACY_KEY = 'wallpaper'
+  const legacyState: WallpaperStoreState = {
+    selection: { kind: 'video', src: '/dsh-wallpaper/media?v=1', name: 'old.mp4' },
+    mode: 'contain',
+    brightness: 0.8,
+    speed: 2,
+  }
+
+  afterEach(() => {
+    localStorage.removeItem(LEGACY_KEY)
+    localStorage.removeItem(WALLPAPER_STORE_KEY)
+  })
+
+  it('adopts a state persisted under the pre-prefix key and removes the legacy key', () => {
+    localStorage.setItem(LEGACY_KEY, JSON.stringify(legacyState))
+    const store = createWallpaperStore().create()
+    // The unscoped instance rehydrates the migrated key: the legacy selection
+    // and name survive the rename instead of resetting to the default.
+    expect(store.getSnapshot()).toEqual(legacyState)
+    expect(localStorage.getItem(WALLPAPER_STORE_KEY)).toBe(JSON.stringify(legacyState))
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull()
+  })
+
+  it('keeps the current key when both exist and still drops the legacy record', () => {
+    localStorage.setItem(LEGACY_KEY, JSON.stringify(legacyState))
+    const current = JSON.stringify({ selection: null, mode: 'stretch', brightness: 1, speed: 1 })
+    localStorage.setItem(WALLPAPER_STORE_KEY, current)
+    const store = createWallpaperStore().create()
+    expect(store.getSnapshot().selection).toBeNull()
+    expect(localStorage.getItem(WALLPAPER_STORE_KEY)).toBe(current)
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull()
+  })
+
+  it('drops a corrupt legacy record without adopting it', () => {
+    localStorage.setItem(LEGACY_KEY, '{not json')
+    const store = createWallpaperStore().create()
+    expect(store.getSnapshot()).toEqual({
+      selection: DEFAULT_WALLPAPER,
+      mode: 'cover',
+      brightness: WALLPAPER_BRIGHTNESS_DEFAULT,
+      speed: WALLPAPER_SPEED_DEFAULT,
+    })
+    expect(localStorage.getItem(WALLPAPER_STORE_KEY)).toBeNull()
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull()
+  })
+
+  it('leaves an empty current key untouched when no legacy record exists', () => {
+    const store = createWallpaperStore().create()
+    expect(store.getSnapshot().selection).toEqual(DEFAULT_WALLPAPER)
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull()
   })
 })
